@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { edit, initialDesign, parseDesign, reorderNavigation, step, writeLayer } from '../src/design.ts'
+import { designFingerprint, edit, initialDesign, parseDesign, reorderNavigation, step, writeLayer } from '../src/design.ts'
 import { Conflict, createStore } from '../server/store.ts'
 import { findIcons } from '../server/icons.ts'
 
@@ -21,6 +21,8 @@ test('validates migrations, layer overrides and structured moves', () => {
   const changed = edit({ past: [], value: original, future: [] }, moved)
   assert.deepEqual(step(changed, 'undo').value, original)
   assert.deepEqual(step(step(changed, 'undo'), 'redo').value, moved)
+  const properties = writeLayer(original, 'setting.memory', { iconWidth: 23, label: 'Memory' })
+  assert.equal(designFingerprint(properties), designFingerprint(parseDesign(properties)))
 })
 
 test('saves named revisions durably and rejects stale saves', async () => {

@@ -9,9 +9,10 @@ import { OverlayView } from '@/app/overlays/overlay-view'
 import { navRowClass, activeNavRowClass } from '@/navigation-classes'
 import { cn } from '@/lib/utils'
 import { initialDesign, layerFor } from './design.ts'
-import { navById } from './registry.ts'
+import { editorControl, navById } from './registry.ts'
 import routes from './routes.json'
-import { SvgIcon } from './studio/icons.tsx'
+import { ControlContents } from './studio/control-contents.tsx'
+import { SettingsFixture } from './studio/settings-fixture.tsx'
 import { presentation, fonts, shadows } from './studio/presentation.ts'
 import type { FrameEvent, FrameState } from './studio/protocol.ts'
 import './canvas.css'
@@ -84,8 +85,9 @@ function Canvas() {
   useEffect(() => {
     const shortcuts = (event: KeyboardEvent) => {
       const accelerator = event.ctrlKey || event.metaKey
+      const typing = event.target instanceof HTMLElement && (['INPUT', 'TEXTAREA'].includes(event.target.tagName) || event.target.isContentEditable)
       const command = accelerator && event.key.toLowerCase() === 's' ? 'save'
-        : accelerator && event.key.toLowerCase() === 'z' ? event.shiftKey ? 'redo' : 'undo'
+        : accelerator && !typing && event.key.toLowerCase() === 'z' ? event.shiftKey ? 'redo' : 'undo'
         : event.key === 'Escape' && frame.mode === 'preview' && !overlayRoutes.has(frame.route) ? 'edit' : null
       if (command) {
         event.preventDefault()
@@ -116,7 +118,7 @@ function Canvas() {
     const id = event.altKey ? inner : inner.replace(/\.(label|icon)$/, '')
     if (event.ctrlKey || event.metaKey || event.shiftKey) { select(id, true); return }
     select(id)
-    if (overrides(id).locked || !navById.has(id) && !id.startsWith('visual.')) return
+    if (overrides(id).locked || !editorControl(id) && !id.startsWith('visual.')) return
     const handle = event.target instanceof Element && event.target.closest('[data-resize]')
     const box = root.current?.querySelector<HTMLElement>(`[data-measure="${id}"]`)?.getBoundingClientRect() ?? element.getBoundingClientRect()
     drag.current = { id, x: event.clientX, y: event.clientY, width: box.width, height: box.height, pointer: event.pointerId,
@@ -147,6 +149,8 @@ function Canvas() {
     } else if (start.id.startsWith('visual.')) {
       const visual = design.visuals.find(item => item.id === start.id)
       if (visual) send({ type: 'position', id: start.id, x: snap(visual.x + dx), y: snap(visual.y + dy) })
+    } else if (!navById.has(start.id)) {
+      send({ type: 'notice', message: 'Settings rows follow the inherited settings rail. Resize their layout instead.' })
     } else {
       const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-nav]')
       if (!target) send({ type: 'notice', message: 'Navigation rows can move within the sidebar.' })
@@ -202,16 +206,7 @@ function Canvas() {
           {design.order.map(id => {
             const item = navById.get(id)!
             const edit = overrides(id)
-            const iconEdit = overrides(`${id}.icon`)
-            const labelEdit = overrides(`${id}.label`)
             const active = route === item.route && id !== 'nav.new-session'
-            const display = edit.display ?? 'both'
-            const iconStyle: CSSProperties = {
-              width: edit.iconWidth ?? tokens.iconSize ?? 16, height: edit.iconHeight ?? tokens.iconSize ?? 16,
-              color: edit.iconColor, opacity: edit.iconOpacity, padding: edit.iconPadding, margin: edit.iconMargin,
-              transform: edit.iconRotation ? `rotate(${edit.iconRotation}deg)` : undefined,
-              ...presentation(iconEdit.style)
-            }
             if (edit.hidden && interactive) return null
             return <SidebarMenuItem key={id} data-nav={id} data-layer={id} data-measure={id}
               data-drop={dropTarget === id || undefined} data-ghost={edit.hidden || undefined} {...stateFor(id)}>
@@ -219,13 +214,7 @@ function Canvas() {
                 style={presentation(edit.style)} isActive={active} aria-current={active ? 'page' : undefined}
                 aria-label={item.label} title={item.label} onClick={() => go(item.route)}
                 data-action={item.action}>
-                {display !== 'text' && !iconEdit.hidden && <span className="nav-icon" style={iconStyle}
-                  data-layer={`${id}.icon`} {...stateFor(`${id}.icon`)}>
-                  {edit.icon ? <SvgIcon icon={edit.icon.asset} strokeWidth={edit.iconStroke} /> : <Codicon name={item.icon} size={edit.iconWidth ?? tokens.iconSize ?? 16} />}
-                </span>}
-                {display !== 'icon' && !labelEdit.hidden && <span className="min-w-0 truncate" data-tip-arrow-only=""
-                  style={presentation(labelEdit.style)} data-layer={`${id}.label`} data-tour={`sidebar-nav-${id.slice(4)}`}
-                  {...stateFor(`${id}.label`)}>{labelEdit.label ?? edit.label ?? item.label}</span>}
+                <ControlContents item={item} design={design} route={route} selected={interactive ? [] : selected}/>
               </SidebarMenuButton>
               {handle(id)}
             </SidebarMenuItem>
@@ -290,7 +279,8 @@ function Canvas() {
             style={presentation(overrides('overlay.heading').style)}>
             {overrides('overlay.heading').label ?? 'Workspace'}
           </div>
-          <FixturePage key={route} route={route}/>
+          {route === '/settings' ? <SettingsFixture design={design} mode={mode} selected={selected} resizeHandle={handle}/>
+            : <FixturePage key={route} route={route}/>}
         </div>
       </OverlayView>}
     {(toast || scene === 'error') && (!interactive || !overrides('overlay.toast').hidden) &&

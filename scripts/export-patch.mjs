@@ -30,7 +30,8 @@ function assetUrl(edit, used) {
     const fields = Object.entries(attrs).map(([key, value]) => `${key.replace(/[A-Z]/g, char => '-' + char.toLowerCase())}="${quote(value === 'currentColor' ? color : value)}"`)
     return `<${node.tag} ${fields.join(' ')}/>`
   }).join('')
-  used.set(`${edit.icon.collection}/${edit.icon.name}`, edit.icon.license)
+  used.set(`${edit.icon.collection}/${edit.icon.name}`, edit.icon.attribution
+    ? { license: edit.icon.license, ...edit.icon.attribution } : edit.icon.license)
   return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${asset.viewBox.join(' ')}" fill="${color}">${shapes}</svg>`)}`
 }
 
@@ -63,8 +64,8 @@ export function planDesign(design) {
       item.iconStyle.width ??= design.tokens.iconSize
       item.iconStyle.height ??= design.tokens.iconSize
     }
-    item.style.borderRadius ??= design.tokens.radius
-    item.style.gap ??= design.tokens.spacing
+    if (design.tokens.radius !== undefined) item.style.borderRadius ??= design.tokens.radius
+    if (design.tokens.spacing !== undefined) item.style.gap ??= design.tokens.spacing
     edits[id] = item
   }
   for (const token of Object.keys(design.tokens)) {
@@ -130,7 +131,8 @@ function checkSyntax(code, file) {
   if (result.diagnostics?.some(item => item.category === ts.DiagnosticCategory.Error)) fail(`Produced invalid syntax in ${file}`)
 }
 
-export function exportPatch(design, source, output) {
+export function exportPatch(input, source, output) {
+  const design = parseDesign(input)
   const root = realpathSync(git(source, 'rev-parse', '--show-toplevel').trim())
   const destination = resolve(output)
   const outParent = realpathSync(dirname(destination))

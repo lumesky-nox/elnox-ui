@@ -5,6 +5,7 @@ import type { IconAsset, IconChoice } from '../design.ts'
 
 export type LibraryIcon = {
   id: string; name: string; collection: string; license: string;
+  attribution?: IconChoice['attribution'];
   body: string; width: number; height: number; left: number; top: number
 }
 
@@ -46,7 +47,7 @@ export function parseSvg(source: string): IconAsset {
 
 export function libraryChoice(icon: LibraryIcon): IconChoice {
   const asset = parseSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${icon.left} ${icon.top} ${icon.width} ${icon.height}">${icon.body}</svg>`)
-  return { name: icon.name, collection: icon.collection, license: icon.license, asset }
+  return { name: icon.name, collection: icon.collection, license: icon.license, attribution: icon.attribution, asset }
 }
 
 export function SvgIcon({ icon, style, strokeWidth }: { icon: IconAsset; style?: CSSProperties; strokeWidth?: number }) {

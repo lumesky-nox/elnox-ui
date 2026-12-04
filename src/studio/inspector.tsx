@@ -2,7 +2,7 @@ import { Eye, EyeOff, Lock, Unlock, RotateCcw, ChevronDown, Image } from 'lucide
 import { useState } from 'react'
 import type { Design, LayerEdit, LayerStyle } from '../design.ts'
 import { layerFor, styleSchema } from '../design.ts'
-import { canvasLayers, navById } from '../registry.ts'
+import { canvasLayers, editorControl } from '../registry.ts'
 import { SvgIcon } from './icons.tsx'
 
 type Fields = { key: keyof LayerStyle; label: string; kind: 'number' | 'color' | 'select'; options?: string[]; step?: number }
@@ -52,7 +52,7 @@ function Section({ title, children, open = false }: { title: string; children: R
 }
 
 export function layerName(design: Design, id: string) {
-  return navById.get(id)?.label ?? (id.endsWith('.label') ? 'Label' : id.endsWith('.icon') ? 'Icon' : undefined)
+  return editorControl(id)?.label ?? (id.endsWith('.label') ? 'Label' : id.endsWith('.icon') ? 'Icon' : undefined)
     ?? canvasLayers.find(layer => layer.id === id)?.label ?? design.visuals.find(layer => layer.id === id)?.label ?? id
 }
 
@@ -65,7 +65,7 @@ export function Inspector({ design, ids, route, local, setLocal, onEdit, onReset
   const [section, setSection] = useState('design')
   const [linked, setLinked] = useState(true)
   const id = ids[0]
-  const nav = navById.get(id)
+  const nav = editorControl(id)
   const edit = layerFor(design, id, route)
   const visual = design.visuals.find(layer => layer.id === id)
   const updateStyle = (key: keyof LayerStyle, value: string | number | undefined) => {
@@ -173,7 +173,8 @@ export function Inspector({ design, ids, route, local, setLocal, onEdit, onReset
           {nav ? <><div className="read-only"><span>Command</span><code>{nav.action}</code></div>
             <div className="read-only"><span>Destination</span><code>{nav.route}</code></div>
             <div className="read-only"><span>Accessible name</span><code>{nav.label}</code></div>
-            <div className="read-only"><span>Source</span><code>Desktop sidebar</code></div></>
+            <div className="read-only"><span>Source</span><code>{id.startsWith('setting.') ? 'Settings overlay' : 'Desktop sidebar'}</code></div>
+            <div className="read-only"><span>Source export</span><code>{id.startsWith('setting.') || local ? 'Portable design' : 'Shared sidebar patch'}</code></div></>
             : <p className="muted">Presentation properties only.</p>}
         </Section>
         <button type="button" className="reset-layer" onClick={onReset}><RotateCcw size={13}/> Reset selected</button>

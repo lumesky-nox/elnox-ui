@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 
 test('inherits navigation and keeps its action after replacing its label, resizing and saving', async ({ page }, testInfo) => {
@@ -19,6 +20,7 @@ test('inherits navigation and keeps its action after replacing its label, resizi
   const brain = page.getByRole('button', { name: 'Apply brain (Lucide)', exact: true })
   await expect(brain).toBeVisible()
   await expect(page.getByRole('button', { name: /Apply .*brain/ }).count()).resolves.toBeGreaterThan(5)
+  await page.screenshot({ path: testInfo.outputPath('studio-icons.png') })
   await brain.click()
   await page.getByRole('spinbutton', { name: 'Icon width' }).fill('25')
   await expect(nav.locator('svg')).toBeVisible()
@@ -88,6 +90,7 @@ test('supports direct dragging, resizing, invalid drops, nested layers and overl
   await expect(canvas.getByRole('heading', { name: 'Profiles' })).toBeVisible()
   await canvas.locator('[data-layer="overlay.heading"]').click()
   await expect(page.getByRole('button', { name: 'Select Overlay title layer' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByLabel('Apply to').selectOption('page')
   await page.getByRole('textbox', { name: 'Layer text' }).fill('Profile review')
   await expect(canvas.getByText('Profile review')).toBeVisible()
   await page.keyboard.press('Control+s')
@@ -123,6 +126,63 @@ test('restores recovery drafts, custom assets, saved alternatives and portable i
   await page.getByRole('button', { name: 'Download design JSON' }).click()
   const file = await download
   expect(file.suggestedFilename()).toBe('elnox-design.json')
-  await page.getByRole('button', { name: 'Close dialog' }).click()
+  const exported = JSON.parse(await readFile(await file.path(), 'utf8'))
+  expect(exported.layers['nav.capabilities'].icon.name).toBe('diamond')
+  exported.layers['nav.capabilities'].label = 'Imported Memory'
+  await page.getByLabel('Import design file').setInputFiles({
+    name: 'design.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(exported))
+  })
+  await expect(page.getByRole('textbox', { name: 'Label text' })).toHaveValue('Imported Memory')
   await expect(page.getByRole('button', { name: /Alternate memory tools/ })).toBeVisible()
+})
+
+test('uses the inherited Settings row for an icon-only Memory action', async ({ page }, testInfo) => {
+  await page.goto('/')
+  const canvas = page.frameLocator('iframe[title="Inherited Desktop preview"]')
+  await page.getByRole('combobox', { name: 'Page', exact: true }).selectOption('/settings')
+  const memory = canvas.getByRole('button', { name: 'Memory & Context', exact: true })
+  await memory.click()
+  await expect(page.getByRole('button', { name: 'Select Memory & Context layer' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(canvas.getByRole('heading', { name: 'Model', exact: true })).toBeVisible()
+  await page.getByRole('combobox', { name: 'Display', exact: true }).selectOption('icon')
+  await page.getByRole('tab', { name: 'Assets' }).click()
+  await page.getByRole('textbox', { name: 'Search icons' }).fill('brain')
+  await page.getByRole('button', { name: 'Apply brain (Lucide)', exact: true }).click()
+  await page.getByRole('spinbutton', { name: 'Icon width' }).fill('23')
+  await expect(memory.locator('svg')).toBeVisible()
+  await expect(memory.locator('[data-layer="setting.memory.label"]')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Version history' }).click()
+  await page.getByRole('textbox', { name: 'Revision name' }).fill('Memory icon revision')
+  await page.getByRole('button', { name: 'Save named revision' }).click()
+  await expect(page.getByRole('status')).toContainText('to disk.')
+  await expect(page.getByText(/Saved local design/)).toBeVisible()
+  await page.getByRole('button', { name: 'Preview', exact: true }).click()
+  await memory.click()
+  await expect(memory).toHaveAttribute('aria-current', 'page')
+  await expect(canvas.getByRole('heading', { name: 'Memory & Context' })).toBeVisible()
+  await expect(canvas.getByText('Persistent memory', { exact: true })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('studio-memory.png') })
+})
+
+
+test('adds, duplicates, groups, moves and removes freeform visual layers', async ({ page }) => {
+  await page.goto('/')
+  const canvas = page.frameLocator('iframe[title="Inherited Desktop preview"]')
+  await page.getByRole('combobox', { name: 'Add visual component' }).selectOption('badge')
+  const layers = canvas.locator('.visual-layer')
+  await expect(layers).toHaveCount(1)
+  await page.getByRole('textbox', { name: 'Layer text' }).fill('Draft')
+  await page.getByRole('button', { name: 'Duplicate visual layer' }).click()
+  await expect(layers).toHaveCount(2)
+  await page.getByRole('button', { name: 'Select Badge layer' }).first().click({ modifiers: ['Control'] })
+  await page.getByRole('button', { name: 'Group', exact: true }).click()
+  const before = await layers.last().evaluate(node => (node as HTMLElement).style.left)
+  const box = (await layers.first().boundingBox())!
+  await page.mouse.move(box.x+8, box.y+5)
+  await page.mouse.down()
+  await page.mouse.move(box.x+35, box.y+35, { steps: 8 })
+  await page.mouse.up()
+  await expect.poll(() => layers.last().evaluate(node => (node as HTMLElement).style.left)).not.toBe(before)
+  await page.getByRole('button', { name: 'Remove visual layer' }).click()
+  await expect(layers).toHaveCount(1)
 })

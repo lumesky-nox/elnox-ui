@@ -5,9 +5,9 @@ import {
   ArrowDown, ArrowDownToLine, ArrowUp, ChevronRight, Circle, Copy, Eye, EyeOff, FolderOpen, History as HistoryIcon,
   Layers, Lock, Monitor, Moon, MousePointer2, PanelTop, Play, Plus, Redo2, Save, Search, Sun, Undo2, X
 } from 'lucide-react'
-import { edit, initialDesign, layerFor, parseDesign, reorderNavigation, resetLayer, step, writeLayer } from './design.ts'
+import { designFingerprint, edit, initialDesign, layerFor, parseDesign, reorderNavigation, resetLayer, step, writeLayer } from './design.ts'
 import type { Design, History, IconChoice, LayerEdit, VisualLayer } from './design.ts'
-import { baseline, canvasLayers, fixtureOptions, navById, navSource } from './registry.ts'
+import { baseline, canvasLayers, editorControl, fixtureOptions, navById, navSource, settingsNavigation } from './registry.ts'
 import type { Scene } from './registry.ts'
 import type { FrameEvent, FrameState, Mode } from './studio/protocol.ts'
 import { Inspector, layerName } from './studio/inspector.tsx'
@@ -68,9 +68,11 @@ function Studio() {
   const [busy, setBusy] = useState(false)
   const saving = useRef(false)
   const [status, setStatus] = useState('')
+  const [recoveryCopy, setRecoveryCopy] = useState<Design>()
   const [dialog, setDialog] = useState<Dialog>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [saveName, setSaveName] = useState('')
+  const [revisionName, setRevisionName] = useState('')
   const [projects, setProjects] = useState<ProjectSummary[]>([])
   const [route, setRoute] = useState('/')
   const [mode, setMode] = useState<Mode>('edit')
@@ -89,7 +91,7 @@ function Studio() {
   const frame = useRef<HTMLIFrameElement>(null)
   const frameArea = useRef<HTMLDivElement>(null)
   const importInput = useRef<HTMLInputElement>(null)
-  const dirty = Boolean(stored) && JSON.stringify(design) !== saved
+  const dirty = Boolean(stored) && designFingerprint(design) !== saved
   const [width, height] = sizes[size]
   const notify = useCallback((message: string, failed = false) => { setStatus(failed ? '' : message); setError(failed ? message : '') }, [])
   const change = useCallback((apply: (value: Design) => Design) => {
@@ -105,7 +107,7 @@ function Studio() {
     change(current => {
       const visual = current.visuals.find(item => item.id === id)
       if (!visual || current.layers[id]?.locked) return current
-      return { ...current, visuals: current.visuals.map(item => item.id === id || visual.group && item.group === visual.group
+      return { ...current, visuals: current.visuals.map(item => (item.id === id || visual.group && item.group === visual.group) && !current.layers[item.id]?.locked
         ? { ...item, x: boundedPosition(point.x + item.x - visual.x), y: boundedPosition(point.y + item.y - visual.y) } : item) }
     })
   }, [change])
@@ -114,9 +116,10 @@ function Studio() {
     const result = await request<Stored>(`designs/${id}`)
     const latest = result.revisions.at(-1)!
     setStored(result)
-    setSaved(JSON.stringify(latest.design))
+    setSaved(designFingerprint(latest.design))
     localStorage.setItem('elnox-ui:current', id)
     let value = latest.design
+    setRecoveryCopy(undefined)
     if (recover) {
       const raw = localStorage.getItem(`elnox-ui:draft:${id}`)
       if (raw) {
@@ -126,7 +129,8 @@ function Studio() {
             value = parseDesign(draft.design)
             notify('Unsaved draft recovered.')
           } else {
-            notify('A newer disk revision exists. Import the older draft from Export if needed.')
+            setRecoveryCopy(parseDesign(draft.design))
+            notify('A newer disk revision exists. The older draft is available in Export.')
           }
         } catch { notify('A recovery draft could not be read.', true) }
       }
@@ -153,7 +157,7 @@ function Studio() {
     else if (!dialogRef.current?.open) dialogRef.current?.showModal()
   }, [dialog])
 
-  const persist = useCallback(async (name?: string) => {
+  const persist = useCallback(async (name?: string, checkpoint?: string) => {
     if (!stored || saving.current) return
     setBusy(true)
     saving.current = true
@@ -161,14 +165,15 @@ function Studio() {
     try {
       const expected = stored.revisions.at(-1)!.number
       const next = await request<Stored>(name ? 'designs' : `designs/${stored.id}`,
-        { expected, name: name || `Checkpoint ${expected + 1}`, design: document })
+        { expected, name: checkpoint || name || `Checkpoint ${expected + 1}`, design: document })
       const latest = next.revisions.at(-1)!
       setStored(next)
-      setSaved(JSON.stringify(latest.design))
+      setSaved(designFingerprint(latest.design))
       if (name) setHistory(current => edit(current, { ...current.value, name }))
       localStorage.setItem('elnox-ui:current', next.id)
       if (!name) localStorage.removeItem(`elnox-ui:draft:${stored.id}`)
       setDialog(null)
+      setRevisionName('')
       notify(`Saved revision ${latest.number} to disk.`)
     } catch (error) { notify(error instanceof Error ? error.message : 'Save failed.', true) }
     finally { saving.current = false; setBusy(false) }
@@ -240,8 +245,8 @@ function Studio() {
     return writeLayer(result, id, update, local ? route : undefined)
   }, current))
   const applyIcon = (icon: IconChoice) => {
-    const parents = [...new Set(selected.map(id => id.replace(/\.(icon|label)$/, '')).filter(id => navById.has(id)))]
-    if (!parents.length) { notify('Select a navigation row before applying an icon.', true); return }
+    const parents = [...new Set(selected.map(id => id.replace(/\.(icon|label)$/, '')).filter(id => editorControl(id)))]
+    if (!parents.length) { notify('Select a Desktop or Settings navigation row before applying an icon.', true); return }
     change(current => parents.reduce((result, id) => layerFor(result, id, route).locked ? result
       : writeLayer(result, id, { icon, ...(layerFor(result, id, route).display === 'text' ? { display: 'both' as const } : {}) }, local ? route : undefined), current))
     notify(`Applied ${icon.name}.`)
@@ -380,12 +385,16 @@ function Studio() {
               {canvasLayers.filter(row => row.id.startsWith('app.')).map(row => treeRow(row.id, 1))}
               <div className="tree-subtitle">Overlays</div>
               {canvasLayers.filter(row => row.id.startsWith('overlay.')).map(row => treeRow(row.id, 1))}
+              {route === '/settings' && <><div className="tree-subtitle">Settings navigation</div>
+                {settingsNavigation.map(item => <div key={item.id}>{treeRow(item.id, 1, true)}
+                  {expanded.includes(item.id) && <>{treeRow(`${item.id}.icon`, 2)}{treeRow(`${item.id}.label`, 2)}</>}</div>)}</>}
               {design.visuals.length > 0 && <><div className="tree-subtitle">Visual layers</div>
                 {design.visuals.map(row => treeRow(row.id, row.group ? 2 : 1))}</>}
             </div>
             {selected.length > 1 && <div className="selection-tools">
               <button onClick={() => groupVisuals()}>Group</button><button onClick={() => groupVisuals(true)}>Ungroup</button>
-              <button onClick={() => distribute('x', true)}>Align left</button><button onClick={() => distribute('x')}>Distribute X</button>
+              <button onClick={() => distribute('x', true)}>Align left</button><button onClick={() => distribute('y', true)}>Align top</button>
+              <button onClick={() => distribute('x')}>Distribute X</button><button onClick={() => distribute('y')}>Distribute Y</button>
             </div>}
           </>}
           {left === 'assets' && <Library assets={design.assets} onApply={applyIcon} onError={message => notify(message, true)}
@@ -427,7 +436,7 @@ function Studio() {
           </div>
         </div>
         <div className="canvas-status">
-          <span><i data-dirty={dirty || undefined}/>{dirty ? 'Unsaved changes' : stored ? 'Saved local design' : 'Loading design'}{stored ? ` · Rev ${stored.revisions.at(-1)!.number}` : ''}</span>
+          <span><i data-dirty={dirty || undefined}/>{dirty ? 'Unsaved changes' : stored ? stored.revisions.at(-1)!.number === 0 ? 'Original template' : 'Saved local design' : 'Loading design'}{stored ? ` · Rev ${stored.revisions.at(-1)!.number}` : ''}</span>
           <span className={error ? 'status-error' : ''} role={error ? 'alert' : 'status'}>{error || status}</span>
           <label><input type="checkbox" checked={snapping} onChange={event => setSnapping(event.target.checked)}/> Snap</label>
           <span>{width} × {height} · {Math.round(fit * 100)}%</span>
@@ -449,6 +458,11 @@ function Studio() {
         {[...(stored?.revisions ?? [])].reverse().map(revision => <button key={revision.number} onClick={() => {
           change(() => revision.design); setDialog(null); notify(`Revision ${revision.number} restored to the editor.`)
         }}><strong>{revision.name}</strong><span>Rev {revision.number}{revision.time ? ` · ${new Date(revision.time).toLocaleString()}` : ''}</span></button>)}
+        <form onSubmit={event => {
+          event.preventDefault()
+          if (revisionName.trim()) void persist(undefined, revisionName.trim())
+        }}><label className="form-label">Revision name<input maxLength={80} value={revisionName} onChange={event => setRevisionName(event.target.value)} /></label>
+          <button type="submit" disabled={busy || !revisionName.trim()}>Save named revision</button></form>
         <button onClick={() => { change(current => initialDesign(current.name)); setDialog(null); notify('Original template restored to the editor.') }}>
           <strong>{baselineName}</strong><span>Restore layout and presentation</span></button>
       </div>}
@@ -457,8 +471,9 @@ function Studio() {
           try { await load(project.id, true); setDialog(null) } catch (error) { notify((error as Error).message, true) }
         }}><strong>{project.name}</strong><span>Revision {project.number}</span></button>)}</div>}
       {dialog === 'export' && <div className="export-actions">
-        <p>Download a portable design. The source export applies supported shared navigation changes against the pinned Desktop source.</p>
+        <p>Download a portable design. Source patches cover supported shared sidebar edits. Settings, page overrides and visual layers stay in the design file.</p>
         <button className="primary-button" onClick={() => saveFile('elnox-design.json', design)}><ArrowDownToLine size={15}/> Download design JSON</button>
+        {recoveryCopy && <button onClick={() => saveFile('elnox-recovery-draft.json', recoveryCopy)}>Download older recovery draft</button>}
         <button onClick={() => importInput.current?.click()}>Import a design file</button>
         <button onClick={() => { change(current => ({ ...current, pageLayers: { ...current.pageLayers, [route]: {} } })); setDialog(null); notify('Page overrides reset.') }}>Reset this page’s overrides</button>
         <a target="_blank" rel="noreferrer" href={originLink}>Inspect inherited navigation source ↗</a>

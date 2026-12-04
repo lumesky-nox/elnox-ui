@@ -48,6 +48,7 @@ export function findIcons(query: string, family: string, variant: string) {
         const icon = getIconData(set, name)
         return icon ? [{ id: `${key}:${name}`, name, collection: families[key as keyof typeof families],
           license: set.info?.license.spdx ?? set.info?.license.title ?? 'See collection license',
+          attribution: set.info ? { author: set.info.author.name, source: set.info.author.url, licenseUrl: set.info.license.url } : undefined,
           body: icon.body, width: icon.width ?? 24, height: icon.height ?? 24, left: icon.left ?? 0, top: icon.top ?? 0 }] : []
       })
     return items

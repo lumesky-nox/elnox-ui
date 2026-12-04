@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { baseline, canvasLayers, navById, navIds } from './registry.ts'
+import { baseline, canvasLayers, editorControl, navById, navIds } from './registry.ts'
 import type { NavId } from './registry.ts'
 
 const hex = z.string().regex(/^#[\da-fA-F]{6}$/)
@@ -27,7 +27,12 @@ export const iconAssetSchema = z.strictObject({
 })
 export type IconAsset = z.infer<typeof iconAssetSchema>
 export const iconChoiceSchema = z.strictObject({
-  name: plain, collection: plain, license: plain, asset: iconAssetSchema
+  name: plain, collection: plain, license: plain, asset: iconAssetSchema,
+  attribution: z.strictObject({
+    author: plain,
+    source: z.url({ protocol: /^https?$/ }).optional(),
+    licenseUrl: z.url({ protocol: /^https?$/ }).optional()
+  }).optional()
 })
 
 export const styleSchema = z.strictObject({
@@ -71,7 +76,7 @@ export type VisualLayer = z.infer<typeof visualSchema>
 const ids = new Set(canvasLayers.map(item => item.id as string))
 const layerId = z.string().refine(value => {
   const root = value.replace(/\.(label|icon)$/, '')
-  return navById.has(root) || ids.has(value) || /^visual\.[a-z0-9-]{1,70}$/.test(value)
+  return Boolean(editorControl(root)) || ids.has(value) || /^visual\.[a-z0-9-]{1,70}$/.test(value)
 }, 'Unknown layer')
 
 const v1 = z.strictObject({
@@ -134,8 +139,14 @@ export function resetLayer(design: Design, id: string, route?: string): Design {
 }
 
 export type History = { past: Design[]; value: Design; future: Design[] }
+export function designFingerprint(design: Design) {
+  return JSON.stringify(design, (_key, value: unknown) => {
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) return value
+    return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
+  })
+}
 export function edit(history: History, next: Design): History {
-  if (JSON.stringify(next) === JSON.stringify(history.value)) return history
+  if (designFingerprint(next) === designFingerprint(history.value)) return history
   return { past: [...history.past.slice(-79), history.value], value: next, future: [] }
 }
 export function step(history: History, direction: 'undo' | 'redo'): History {

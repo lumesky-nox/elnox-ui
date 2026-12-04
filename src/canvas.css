@@ -106,3 +106,23 @@ html, body, #root { margin: 0; width: 100%; height: 100%; overflow: hidden; }
 [data-action][aria-current=page] { background-color: var(--override-active-bg, var(--ui-control-active-background)); }
 [data-action]:focus-visible { outline: 2px solid var(--override-focus-color, #416fe5); }
 [data-action]:disabled { opacity: var(--override-disabled-opacity,.5); }
+.desktop-frame .fixture-row { color: var(--ui-text-primary); }
+.desktop-frame.dark [data-variant=secondary] { color: var(--ui-text-primary); background: var(--ui-bg-quaternary); }
+.desktop-frame.dark [data-variant=outline] { color: var(--ui-text-primary); }
+.desktop-frame.dark .fixture-row small { color: var(--ui-text-secondary); }
+.desktop-frame {
+  --conversation-text-font-size: .8125rem;
+  --ui-sidebar-surface-background: var(--sidebar-bg);
+  --ui-bg-tertiary: var(--ui-control-active-background);
+}
+.settings-preview { margin-top: 3px; }
+.settings-preview-sidebar > strong { padding: 2px 0 4px 7px; }
+.settings-layer { position: relative; }
+.settings-fields h1 { margin-bottom: 4px; }
+.settings-fields header { margin-bottom: 15px; }
+.settings-field { display: flex; gap: 12px; justify-content: space-between; align-items: center; padding: 7px 0; border-top: 1px solid var(--ui-stroke-secondary); }
+.settings-field input { width: min(150px,50%); }
+@media (max-width: 760px) { .settings-preview-sidebar { max-height: 180px; } }
+[data-action][style*="--override-hover-bg"]:hover { background-color: var(--override-hover-bg) !important; }
+[data-action][style*="--override-hover-color"]:hover { color: var(--override-hover-color) !important; }
+[data-action][aria-current=page][style*="--override-active-bg"]:not(:hover) { background-color: var(--override-active-bg) !important; }
