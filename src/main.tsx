@@ -1,0 +1,481 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  ArrowDown, ArrowDownToLine, ArrowUp, ChevronRight, Circle, Copy, Eye, EyeOff, FolderOpen, History as HistoryIcon,
+  Layers, Lock, Monitor, Moon, MousePointer2, PanelTop, Play, Plus, Redo2, Save, Search, Sun, Undo2, X
+} from 'lucide-react'
+import { edit, initialDesign, layerFor, parseDesign, reorderNavigation, resetLayer, step, writeLayer } from './design.ts'
+import type { Design, History, IconChoice, LayerEdit, VisualLayer } from './design.ts'
+import { baseline, canvasLayers, fixtureOptions, navById, navSource } from './registry.ts'
+import type { Scene } from './registry.ts'
+import type { FrameEvent, FrameState, Mode } from './studio/protocol.ts'
+import { Inspector, layerName } from './studio/inspector.tsx'
+import { Library } from './studio/library.tsx'
+import routes from './routes.json'
+import audit from './audit-catalog.json'
+import type { Stored } from '../server/store.ts'
+import './studio.css'
+
+const sizes = { Narrow: [660, 590], Normal: [1000, 670], Wide: [1380, 760] } as const
+const blank = (value = initialDesign()): History => ({ past: [], value, future: [] })
+const baselineName = 'Original template'
+type Dialog = 'save-as' | 'history' | 'projects' | 'export' | null
+type ProjectSummary = { id: string; name: string; number: number; time: string }
+const initialId = () => {
+  const id = localStorage.getItem('elnox-ui:current')
+  return id && /^(baseline|[a-f\d-]{36})$/.test(id) ? id : 'baseline'
+}
+async function request<T>(path: string, body?: unknown): Promise<T> {
+  const response = await fetch(`/api/${path}`, body === undefined ? {} : {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  })
+  const data = await response.json()
+  if (!response.ok) throw new Error(data.error ?? 'Studio request failed.')
+  return data as T
+}
+
+function saveFile(name: string, value: unknown) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }))
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = name
+  anchor.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+const boundedPosition = (value: number) => Math.max(-1600, Math.min(1600, Math.round(value)))
+const fixtures = new Set(['V02', 'V05', 'V11', 'V18', 'V21', 'V27', 'V31', 'V34', 'V37', 'V45'])
+function fixtureStatus(feature: (typeof audit.features)[number]) {
+  if (/owned app/i.test(feature.route)) return 'Electron only'
+  if (/ G$/.test(feature.id)) return 'External account'
+  if (/ F$/.test(feature.id)) return 'Unsupported'
+  if (feature.source.includes('elnox-')) return 'Electron only'
+  if (/^\/[^ :?#]+$/.test(feature.route) && routes.some(route => route.path === feature.route)) return 'Partial fixture'
+  if (['SH09 A', 'ST01 A'].includes(feature.id)) return 'Previewable'
+  return 'Awaiting fixture'
+}
+
+function IconButton({ label, children, disabled, onClick }: { label: string; children: ReactNode; disabled?: boolean; onClick: () => void }) {
+  return <button className="icon-button" type="button" title={label} aria-label={label} disabled={disabled} onClick={onClick}>{children}</button>
+}
+
+function Studio() {
+  const [history, setHistory] = useState(() => blank())
+  const design = history.value
+  const [stored, setStored] = useState<Stored>()
+  const [saved, setSaved] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const saving = useRef(false)
+  const [status, setStatus] = useState('')
+  const [dialog, setDialog] = useState<Dialog>(null)
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const [saveName, setSaveName] = useState('')
+  const [projects, setProjects] = useState<ProjectSummary[]>([])
+  const [route, setRoute] = useState('/')
+  const [mode, setMode] = useState<Mode>('edit')
+  const [size, setSize] = useState<keyof typeof sizes>('Normal')
+  const [theme, setTheme] = useState<'light' | 'dark'>('light')
+  const [platform, setPlatform] = useState<FrameState['platform']>('windows')
+  const [scene, setScene] = useState<Scene>('empty')
+  const [selected, setSelected] = useState<string[]>(['nav.capabilities'])
+  const [left, setLeft] = useState<'layers' | 'assets' | 'showcase'>('layers')
+  const [search, setSearch] = useState('')
+  const [local, setLocal] = useState(false)
+  const [snapping, setSnapping] = useState(true)
+  const [expanded, setExpanded] = useState<string[]>(['nav.capabilities'])
+  const [dragging, setDragging] = useState('')
+  const [fit, setFit] = useState(1)
+  const frame = useRef<HTMLIFrameElement>(null)
+  const frameArea = useRef<HTMLDivElement>(null)
+  const importInput = useRef<HTMLInputElement>(null)
+  const dirty = Boolean(stored) && JSON.stringify(design) !== saved
+  const [width, height] = sizes[size]
+  const notify = useCallback((message: string, failed = false) => { setStatus(failed ? '' : message); setError(failed ? message : '') }, [])
+  const change = useCallback((apply: (value: Design) => Design) => {
+    setHistory(current => edit(current, apply(current.value)))
+  }, [])
+  const pick = useCallback((id: string, multi = false) => {
+    setSelected(current => multi ? current.includes(id) ? current.filter(key => key !== id) : [...current, id] : [id])
+  }, [])
+  const navigate = useCallback((next: string) => {
+    if (routes.some(item => item.path === next)) setRoute(next)
+  }, [])
+  const position = useCallback((id: string, point: { x: number; y: number }) => {
+    change(current => {
+      const visual = current.visuals.find(item => item.id === id)
+      if (!visual || current.layers[id]?.locked) return current
+      return { ...current, visuals: current.visuals.map(item => item.id === id || visual.group && item.group === visual.group
+        ? { ...item, x: boundedPosition(point.x + item.x - visual.x), y: boundedPosition(point.y + item.y - visual.y) } : item) }
+    })
+  }, [change])
+
+  const load = useCallback(async (id: string, recover: boolean) => {
+    const result = await request<Stored>(`designs/${id}`)
+    const latest = result.revisions.at(-1)!
+    setStored(result)
+    setSaved(JSON.stringify(latest.design))
+    localStorage.setItem('elnox-ui:current', id)
+    let value = latest.design
+    if (recover) {
+      const raw = localStorage.getItem(`elnox-ui:draft:${id}`)
+      if (raw) {
+        try {
+          const draft = JSON.parse(raw)
+          if (draft.number === latest.number) {
+            value = parseDesign(draft.design)
+            notify('Unsaved draft recovered.')
+          } else {
+            notify('A newer disk revision exists. Import the older draft from Export if needed.')
+          }
+        } catch { notify('A recovery draft could not be read.', true) }
+      }
+    }
+    setHistory(blank(value))
+  }, [notify])
+
+  useEffect(() => {
+    void load(initialId(), true).catch(() => load('baseline', true)).catch(error => notify(error.message, true))
+  }, [load, notify])
+  useEffect(() => {
+    if (!stored || !dirty) return
+    try { localStorage.setItem(`elnox-ui:draft:${stored.id}`, JSON.stringify({ number: stored.revisions.at(-1)!.number, design })) }
+    catch { notify('Browser recovery storage is full. Save to disk.', true) }
+  }, [stored, dirty, design, notify])
+  useEffect(() => {
+    if (!dirty) return
+    const unload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
+    addEventListener('beforeunload', unload)
+    return () => removeEventListener('beforeunload', unload)
+  }, [dirty])
+  useEffect(() => {
+    if (!dialog) dialogRef.current?.close()
+    else if (!dialogRef.current?.open) dialogRef.current?.showModal()
+  }, [dialog])
+
+  const persist = useCallback(async (name?: string) => {
+    if (!stored || saving.current) return
+    setBusy(true)
+    saving.current = true
+    const document = name ? { ...design, name } : design
+    try {
+      const expected = stored.revisions.at(-1)!.number
+      const next = await request<Stored>(name ? 'designs' : `designs/${stored.id}`,
+        { expected, name: name || `Checkpoint ${expected + 1}`, design: document })
+      const latest = next.revisions.at(-1)!
+      setStored(next)
+      setSaved(JSON.stringify(latest.design))
+      if (name) setHistory(current => edit(current, { ...current.value, name }))
+      localStorage.setItem('elnox-ui:current', next.id)
+      if (!name) localStorage.removeItem(`elnox-ui:draft:${stored.id}`)
+      setDialog(null)
+      notify(`Saved revision ${latest.number} to disk.`)
+    } catch (error) { notify(error instanceof Error ? error.message : 'Save failed.', true) }
+    finally { saving.current = false; setBusy(false) }
+  }, [design, stored, notify])
+
+  const handleCommand = useCallback((command: 'save' | 'undo' | 'redo' | 'edit') => {
+    if (command === 'save') void persist()
+    if (command === 'undo' || command === 'redo') setHistory(current => step(current, command))
+    if (command === 'edit') setMode('edit')
+  }, [persist])
+
+  const publishFrame = useCallback(() => {
+    frame.current?.contentWindow?.postMessage({ type: 'frame', value: { design, route, mode, selected, scene, theme, platform, snapping } satisfies FrameState }, location.origin)
+  }, [design, route, mode, selected, scene, theme, platform, snapping])
+  useEffect(() => publishFrame(), [publishFrame])
+  useEffect(() => {
+    const receive = (event: MessageEvent<FrameEvent>) => {
+      if (event.source !== frame.current?.contentWindow || event.origin !== location.origin) return
+      const data = event.data
+      if (data.type === 'ready') publishFrame()
+      if (data.type === 'shortcut') handleCommand(data.command)
+      if (data.type === 'route' && mode === 'preview') navigate(data.route)
+      if (mode !== 'edit') return
+      if (data.type === 'select') pick(data.id, data.multi)
+      if (data.type === 'notice') notify(data.message, true)
+      if (data.type === 'position') position(data.id, data)
+      if (data.type === 'resize' && !layerFor(design, data.id, route).locked) change(current =>
+        writeLayer(current, data.id, { style: { width: data.width, height: data.height } }, local ? route : undefined))
+      if (data.type === 'reorder') change(current => reorderNavigation(current, data.source, data.target, data.after))
+    }
+    addEventListener('message', receive)
+    return () => removeEventListener('message', receive)
+  }, [publishFrame, mode, design, route, local, handleCommand, navigate, pick, notify, change, position])
+
+  useEffect(() => {
+    const keyboard = (event: KeyboardEvent) => {
+      const writing = event.target instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName)
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); handleCommand('save'); return }
+      if (writing || dialog) return
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+        event.preventDefault(); handleCommand(event.shiftKey ? 'redo' : 'undo')
+      }
+      if (event.key === 'Escape' && mode === 'preview') setMode('edit')
+      const offsets: Record<string, [number, number]> = { ArrowLeft: [-1,0], ArrowRight: [1,0], ArrowUp: [0,-1], ArrowDown: [0,1] }
+      const visual = design.visuals.find(item => item.id === selected[0])
+      if (mode === 'edit' && visual && offsets[event.key]) {
+        event.preventDefault()
+        const [dx,dy] = offsets[event.key]
+        const distance = event.shiftKey ? 8 : 1
+        position(visual.id, { x: visual.x + dx * distance, y: visual.y + dy * distance })
+      }
+    }
+    addEventListener('keydown', keyboard)
+    return () => removeEventListener('keydown', keyboard)
+  }, [handleCommand, design.visuals, selected, mode, dialog, position])
+
+  useEffect(() => {
+    const target = frameArea.current
+    if (!target) return
+    const observer = new ResizeObserver(([entry]) => setFit(Math.max(.2,
+      Math.min(1, (entry.contentRect.width - 42) / width, (entry.contentRect.height - 32) / height))))
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [width, height])
+
+  const editSelected = (update: LayerEdit) => change(current => selected.reduce((result, id) => {
+    const locked = layerFor(result, id, route).locked
+    if (locked && update.locked !== false) return result
+    return writeLayer(result, id, update, local ? route : undefined)
+  }, current))
+  const applyIcon = (icon: IconChoice) => {
+    const parents = [...new Set(selected.map(id => id.replace(/\.(icon|label)$/, '')).filter(id => navById.has(id)))]
+    if (!parents.length) { notify('Select a navigation row before applying an icon.', true); return }
+    change(current => parents.reduce((result, id) => layerFor(result, id, route).locked ? result
+      : writeLayer(result, id, { icon, ...(layerFor(result, id, route).display === 'text' ? { display: 'both' as const } : {}) }, local ? route : undefined), current))
+    notify(`Applied ${icon.name}.`)
+  }
+
+  function newVisual(kind: VisualLayer['kind']) {
+    const id = `visual.${crypto.randomUUID()}`
+    const label = kind[0].toUpperCase() + kind.slice(1)
+    change(current => ({ ...current, visuals: [...current.visuals, { id, kind, label, x: 260, y: 75 + current.visuals.length * 14 }] }))
+    pick(id)
+    setLeft('layers')
+    setMode('edit')
+  }
+  const canGroup = selected.length > 1 && selected.every(id => design.visuals.some(visual => visual.id === id))
+  function groupVisuals(remove = false) {
+    if (!canGroup && !remove) { notify('Group two or more visual layers.', true); return }
+    const value = remove ? undefined : crypto.randomUUID()
+    change(current => ({ ...current, visuals: current.visuals.map(row => selected.includes(row.id) ? { ...row, group: value } : row) }))
+  }
+  function distribute(axis: 'x' | 'y', align = false) {
+    if (!canGroup) { notify('Select multiple visual layers to align or distribute.', true); return }
+    change(current => {
+      const items = current.visuals.filter(row => selected.includes(row.id)).sort((a, b) => a[axis] - b[axis])
+      const amount = (items.at(-1)![axis] - items[0][axis]) / (items.length - 1)
+      return { ...current, visuals: current.visuals.map(row => {
+        const index = items.indexOf(row)
+        return index < 0 ? row : { ...row, [axis]: boundedPosition(items[0][axis] + (align ? 0 : index * amount)) }
+      }) }
+    })
+  }
+  function duplicate() {
+    const visual = design.visuals.find(row => row.id === selected[0])
+    if (!visual) { notify('Duplicate is available for visual layers.', true); return }
+    const id = `visual.${crypto.randomUUID()}`
+    change(current => writeLayer({ ...current, visuals: [...current.visuals, { ...visual, id, x: visual.x + 12, y: visual.y + 12 }] },
+      id, { ...current.layers[visual.id], locked: false }))
+    pick(id)
+  }
+  function removeVisual() {
+    const ids = selected.filter(id => id.startsWith('visual.') && !layerFor(design, id, route).locked)
+    if (!ids.length) { notify('Inherited controls can be hidden or reset.', true); return }
+    change(current => ids.reduce((draft, id) => resetLayer({ ...draft, visuals: draft.visuals.filter(row => row.id !== id) }, id), current))
+    setSelected([])
+  }
+  function shiftRow(offset: number) {
+    const id = selected[0]
+    const index = design.order.findIndex(key => key === id)
+    if (index < 0 || !design.order[index + offset]) return
+    change(current => reorderNavigation(current, id, current.order[index + offset], offset > 0))
+  }
+  const setPanel = (panel: typeof left) => { setLeft(panel); setSearch('') }
+  const openProjects = async () => {
+    try { setProjects(await request<ProjectSummary[]>('designs')); setDialog('projects') }
+    catch (error) { notify((error as Error).message, true) }
+  }
+
+  function treeRow(id: string, depth = 0, nested = false) {
+    const label = layerName(design, id)
+    const properties = layerFor(design, id, route)
+    if (search && !label.toLowerCase().includes(search.toLowerCase()) && !selected.includes(id)) return null
+    return <div key={id} className={`tree-row ${selected.includes(id) ? 'selected' : ''}`}
+      draggable={navById.has(id) && !properties.locked} onDragStart={event => {
+        setDragging(id)
+        event.dataTransfer.setData('application/x-elnox-layer', id)
+      }} onDragEnd={() => setDragging('')}
+      onDragOver={event => { if (dragging) event.preventDefault() }}
+      onDrop={event => {
+        event.preventDefault()
+        const source = event.dataTransfer.getData('application/x-elnox-layer')
+        if (!navById.has(id)) notify('Navigation rows can move within the sidebar.', true)
+        else change(current => reorderNavigation(current, source, id, event.clientY > event.currentTarget.getBoundingClientRect().top + 14))
+        setDragging('')
+      }} style={{ paddingLeft: 5 + depth * 14 }}>
+      {nested ? <button className={`twisty ${expanded.includes(id) ? 'expanded' : ''}`} aria-label={`Toggle ${label} children`}
+        onClick={() => setExpanded(current => current.includes(id) ? current.filter(row => row !== id) : [...current, id])}><ChevronRight size={13}/></button>
+        : <span className="tree-indent"/>}
+      <button className="layer-name" type="button" aria-label={`Select ${label} layer`} aria-pressed={selected.includes(id)}
+        onClick={event => { setMode('edit'); pick(id, event.shiftKey || event.ctrlKey || event.metaKey) }}>
+        {nested ? <PanelTop size={13}/> : <Circle size={9}/>}<span>{label}</span>
+      </button>
+      {properties.locked && <Lock size={11}/>}
+      <button className="tree-eye" aria-label={`${properties.hidden ? 'Show' : 'Hide'} ${label} layer`} onClick={() =>
+        change(current => properties.locked ? current : writeLayer(current, id, { hidden: !properties.hidden }, local ? route : undefined))}>
+        {properties.hidden ? <EyeOff size={13}/> : <Eye size={13}/>}
+      </button>
+    </div>
+  }
+
+  const title = routes.find(entry => entry.path === route)?.label ?? 'Chat'
+  const originLink = `https://github.com/lumesky-nox/elnox-lab/blob/${baseline}/${navSource}`
+  return <div className="studio-shell">
+    <header className="studio-toolbar">
+      <div className="wordmark"><span className="brand-emblem"><Layers size={18}/></span><span>elnox <b>UI Studio</b></span></div>
+      <div className="toolbar-divider"/>
+      <button className="project-select" title="Open design" onClick={openProjects}><FolderOpen size={15}/><span>{design.name}</span><ChevronRight size={13}/></button>
+      <div className="mode-switch" aria-label="Editor mode">
+        <button type="button" aria-pressed={mode === 'edit'} onClick={() => setMode('edit')}><MousePointer2 size={15}/> Edit</button>
+        <button type="button" aria-pressed={mode === 'preview'} onClick={() => setMode('preview')}><Play size={14}/> Preview</button>
+      </div>
+      <div className="toolbar-actions">
+        <IconButton label="Undo" disabled={!history.past.length} onClick={() => handleCommand('undo')}><Undo2 size={17}/></IconButton>
+        <IconButton label="Redo" disabled={!history.future.length} onClick={() => handleCommand('redo')}><Redo2 size={17}/></IconButton>
+        <span className="toolbar-divider"/>
+        <IconButton label="Version history" disabled={!stored} onClick={() => setDialog('history')}><HistoryIcon size={17}/></IconButton>
+        <button className="toolbar-text" type="button" onClick={() => { setSaveName(''); setDialog('save-as') }}>Save as</button>
+        <button className="toolbar-text" type="button" onClick={() => setDialog('export')}><ArrowDownToLine size={15}/> Export</button>
+        <button className="primary-button" type="button" onClick={() => void persist()} disabled={!stored || busy}><Save size={15}/>{busy ? 'Saving…' : 'Save'}</button>
+      </div>
+    </header>
+    <div className="studio-workspace">
+      <aside className="left-panel">
+        <label className="page-selector"><span>Page</span><select aria-label="Page" value={route} onChange={event => navigate(event.target.value)}>
+          {routes.map(row => <option key={row.id} value={row.path}>{row.label}</option>)}</select></label>
+        <div className="panel-tabs" role="tablist" aria-label="Left panel">
+          {(['layers','assets','showcase'] as const).map(panel => <button role="tab" key={panel} aria-selected={left === panel} onClick={() => setPanel(panel)}>
+            {panel[0].toUpperCase() + panel.slice(1)}</button>)}
+        </div>
+        <div className="left-scroll">
+          {left === 'layers' && <>
+            <div className="layer-tools">
+              <IconButton label="Move up" onClick={() => shiftRow(-1)}><ArrowUp size={14}/></IconButton>
+              <IconButton label="Move down" onClick={() => shiftRow(1)}><ArrowDown size={14}/></IconButton>
+              <IconButton label="Duplicate visual layer" onClick={duplicate}><Copy size={14}/></IconButton>
+              <IconButton label="Remove visual layer" onClick={removeVisual}><X size={14}/></IconButton>
+              <select aria-label="Add visual component" value="" onChange={event => {
+                if (event.target.value) newVisual(event.target.value as VisualLayer['kind'])
+              }}><option value="">Add layer</option>{['text','badge','card','divider','empty','loading','panel'].map(kind => <option key={kind}>{kind}</option>)}</select>
+            </div>
+            <label className="search-box"><Search size={14}/><input aria-label="Search layers" placeholder="Search layers" value={search} onChange={event => setSearch(event.target.value)}/></label>
+            <div className="tree-group">
+              <div className="tree-group-title"><Layers size={13}/> Application</div>
+              <div className="tree-subtitle">Sidebar navigation</div>
+              {design.order.map(id => <div key={id}>{treeRow(id, 1, true)}
+                {expanded.includes(id) && <>{treeRow(`${id}.icon`, 2)}{treeRow(`${id}.label`, 2)}</>}</div>)}
+              <div className="tree-subtitle">Workspace</div>
+              {canvasLayers.filter(row => row.id.startsWith('app.')).map(row => treeRow(row.id, 1))}
+              <div className="tree-subtitle">Overlays</div>
+              {canvasLayers.filter(row => row.id.startsWith('overlay.')).map(row => treeRow(row.id, 1))}
+              {design.visuals.length > 0 && <><div className="tree-subtitle">Visual layers</div>
+                {design.visuals.map(row => treeRow(row.id, row.group ? 2 : 1))}</>}
+            </div>
+            {selected.length > 1 && <div className="selection-tools">
+              <button onClick={() => groupVisuals()}>Group</button><button onClick={() => groupVisuals(true)}>Ungroup</button>
+              <button onClick={() => distribute('x', true)}>Align left</button><button onClick={() => distribute('x')}>Distribute X</button>
+            </div>}
+          </>}
+          {left === 'assets' && <Library assets={design.assets} onApply={applyIcon} onError={message => notify(message, true)}
+            onUpload={icon => { change(current => ({ ...current, assets: { ...current.assets, [`asset-${crypto.randomUUID()}`]: icon } })); notify('SVG added to this design.') }}/>}
+          {left === 'showcase' && <section className="showcase">
+            <div className="panel-heading">Audited features <span>{audit.features.length}</span></div>
+            <label className="search-box"><Search size={14}/><input aria-label="Search showcase" placeholder="Search features or states" value={search} onChange={event => setSearch(event.target.value)}/></label>
+            <label className="state-choose">Fixture state<select aria-label="Showcase state" value={scene}
+              onChange={event => setScene(event.target.value as Scene)}>{Object.entries(fixtureOptions).map(([id, value]) =>
+                <option value={id} key={id}>{value}</option>)}</select></label>
+            {(search ? audit.features.filter(row => `${row.label} ${row.route} ${row.states}`.toLowerCase().includes(search.toLowerCase())) : audit.features).map(row =>
+              <details className="catalog-item" key={row.id}><summary>{row.label}<small>{fixtureStatus(row)}</small></summary>
+                <p>{row.states}</p><code>{row.source}</code>{routes.some(item => item.path === row.route) && <button onClick={() => navigate(row.route)}>Open fixture route</button>}</details>)}
+            <div className="panel-heading">State inventory <span>321</span></div>
+            {audit.states.filter(row => !search || `${row.label} ${row.variants.join(' ')}`.toLowerCase().includes(search.toLowerCase())).map(row => <details className="catalog-item" key={row.id}>
+              <summary>{row.label}<small>{fixtures.has(row.id) ? 'Partial fixture' : 'Awaiting fixture'}</small></summary>
+              <p>{row.variants.join(' · ')}</p></details>)}
+          </section>}
+        </div>
+      </aside>
+      <main className="canvas-workspace">
+        <div className="canvas-bar">
+          <div className="canvas-title"><Monitor size={15}/><strong>{title}</strong><span>Browser fixture</span></div>
+          <div className="canvas-actions">
+            <select aria-label="Fixture state" value={scene} onChange={event => setScene(event.target.value as Scene)}>
+              {Object.entries(fixtureOptions).map(([id, value]) => <option value={id} key={id}>{value}</option>)}</select>
+            <select aria-label="Window size" value={size} onChange={event => setSize(event.target.value as keyof typeof sizes)}>
+              {Object.keys(sizes).map(preset => <option key={preset}>{preset}</option>)}</select>
+            <select aria-label="Platform preview" value={platform} onChange={event => setPlatform(event.target.value as FrameState['platform'])}>
+              <option value="windows">Windows</option><option value="macos">macOS</option><option value="linux">Linux</option></select>
+            <IconButton label={theme === 'light' ? 'Dark canvas theme' : 'Light canvas theme'} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>
+              {theme === 'light' ? <Moon size={15}/> : <Sun size={15}/>}</IconButton>
+          </div>
+        </div>
+        <div ref={frameArea} className="canvas-area">
+          <div className="canvas-frame" style={{ width: width * fit, height: height * fit }}>
+            <iframe title="Inherited Desktop preview" src="./canvas.html" ref={frame} onLoad={publishFrame}
+              style={{ width, height, transform: `scale(${fit})` }} />
+          </div>
+        </div>
+        <div className="canvas-status">
+          <span><i data-dirty={dirty || undefined}/>{dirty ? 'Unsaved changes' : stored ? 'Saved local design' : 'Loading design'}{stored ? ` · Rev ${stored.revisions.at(-1)!.number}` : ''}</span>
+          <span className={error ? 'status-error' : ''} role={error ? 'alert' : 'status'}>{error || status}</span>
+          <label><input type="checkbox" checked={snapping} onChange={event => setSnapping(event.target.checked)}/> Snap</label>
+          <span>{width} × {height} · {Math.round(fit * 100)}%</span>
+        </div>
+      </main>
+      <Inspector design={design} ids={selected} route={route} local={local} setLocal={setLocal} onEdit={editSelected}
+        onReset={() => change(current => selected.reduce((result, id) => resetLayer(result, id, local ? route : undefined), current))}
+        onTokens={tokens => change(current => ({ ...current, tokens: { ...current.tokens, ...tokens } }))}
+        onChooseIcon={() => setPanel('assets')} onPosition={position}/>
+    </div>
+    <dialog ref={dialogRef} className="studio-dialog" onClose={() => setDialog(null)} aria-label={dialog === 'history' ? 'Version history' : 'Design actions'}>
+      <header><h2>{dialog === 'history' ? 'Version history' : dialog === 'save-as' ? 'Save as' : dialog === 'projects' ? 'Open design' : 'Export design'}</h2>
+        <IconButton label="Close dialog" onClick={() => setDialog(null)}><X size={17}/></IconButton></header>
+      {dialog === 'save-as' && <form onSubmit={event => { event.preventDefault(); if (saveName.trim()) void persist(saveName.trim()) }}>
+        <label className="form-label">Design name<input autoFocus required maxLength={80} value={saveName} onChange={event => setSaveName(event.target.value)}/></label>
+        <button type="submit" className="primary-button" disabled={busy}>Save copy</button>
+      </form>}
+      {dialog === 'history' && <div className="history-list">
+        {[...(stored?.revisions ?? [])].reverse().map(revision => <button key={revision.number} onClick={() => {
+          change(() => revision.design); setDialog(null); notify(`Revision ${revision.number} restored to the editor.`)
+        }}><strong>{revision.name}</strong><span>Rev {revision.number}{revision.time ? ` · ${new Date(revision.time).toLocaleString()}` : ''}</span></button>)}
+        <button onClick={() => { change(current => initialDesign(current.name)); setDialog(null); notify('Original template restored to the editor.') }}>
+          <strong>{baselineName}</strong><span>Restore layout and presentation</span></button>
+      </div>}
+      {dialog === 'projects' && <div className="history-list">{projects.map(project => <button key={project.id}
+        onClick={async () => {
+          try { await load(project.id, true); setDialog(null) } catch (error) { notify((error as Error).message, true) }
+        }}><strong>{project.name}</strong><span>Revision {project.number}</span></button>)}</div>}
+      {dialog === 'export' && <div className="export-actions">
+        <p>Download a portable design. The source export applies supported shared navigation changes against the pinned Desktop source.</p>
+        <button className="primary-button" onClick={() => saveFile('elnox-design.json', design)}><ArrowDownToLine size={15}/> Download design JSON</button>
+        <button onClick={() => importInput.current?.click()}>Import a design file</button>
+        <button onClick={() => { change(current => ({ ...current, pageLayers: { ...current.pageLayers, [route]: {} } })); setDialog(null); notify('Page overrides reset.') }}>Reset this page’s overrides</button>
+        <a target="_blank" rel="noreferrer" href={originLink}>Inspect inherited navigation source ↗</a>
+      </div>}
+    </dialog>
+    <input type="file" accept="application/json,.json" ref={importInput} hidden aria-label="Import design file"
+      onChange={async event => {
+        const file = event.currentTarget.files?.[0]
+        event.currentTarget.value = ''
+        if (!file) return
+        try {
+          if (file.size > 1024 * 1024) throw new Error('Choose a design smaller than 1 MiB.')
+          const imported = parseDesign(JSON.parse(await file.text()))
+          change(() => imported); setDialog(null); notify('Design imported. Save to persist it.')
+        } catch { notify('Invalid or unsupported design file.', true) }
+      }}/>
+  </div>
+}
+
+createRoot(document.getElementById('root')!).render(<Studio />)

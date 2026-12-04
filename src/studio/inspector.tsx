@@ -1,0 +1,183 @@
+import { Eye, EyeOff, Lock, Unlock, RotateCcw, ChevronDown, Image } from 'lucide-react'
+import { useState } from 'react'
+import type { Design, LayerEdit, LayerStyle } from '../design.ts'
+import { layerFor, styleSchema } from '../design.ts'
+import { canvasLayers, navById } from '../registry.ts'
+import { SvgIcon } from './icons.tsx'
+
+type Fields = { key: keyof LayerStyle; label: string; kind: 'number' | 'color' | 'select'; options?: string[]; step?: number }
+const n = (key: keyof LayerStyle, label: string, step = 1): Fields => ({ key, label, kind: 'number', step })
+const c = (key: keyof LayerStyle, label: string): Fields => ({ key, label, kind: 'color' })
+const s = (key: keyof LayerStyle, label: string, ...options: string[]): Fields => ({ key, label, kind: 'select', options })
+const fields = {
+  Layout: [
+    n('width', 'Width'), n('height', 'Height'), n('padding', 'Padding'), n('gap', 'Gap'),
+    n('margin', 'Margin'), n('minWidth', 'Min width'), n('maxWidth', 'Max width'),
+    n('minHeight', 'Min height'), n('maxHeight', 'Max height'),
+    s('justifyContent', 'Justify', 'flex-start', 'center', 'flex-end', 'space-between'),
+    s('alignItems', 'Align', 'flex-start', 'center', 'flex-end'),
+    s('flexDirection', 'Direction', 'row', 'row-reverse', 'column', 'column-reverse'),
+    s('overflow', 'Overflow', 'visible', 'hidden', 'auto')
+  ],
+  Typography: [
+    s('fontFamily', 'Typeface', 'system', 'serif', 'monospace'), n('fontSize', 'Font size'), n('fontWeight', 'Weight', 100),
+    n('lineHeight', 'Line height', .1), n('letterSpacing', 'Letter spacing', .1), c('color', 'Text'),
+    s('textAlign', 'Text align', 'left', 'center', 'right'),
+    s('textTransform', 'Case', 'none', 'uppercase', 'lowercase', 'capitalize'),
+    s('textDecoration', 'Decoration', 'none', 'underline', 'line-through')
+  ],
+  Appearance: [
+    c('backgroundColor', 'Fill'), c('borderColor', 'Border'), n('borderWidth', 'Border width'), n('borderRadius', 'Radius'),
+    s('borderStyle', 'Border style', 'solid', 'dashed', 'dotted', 'none'), n('opacity', 'Opacity', .1),
+    s('shadow', 'Shadow', 'none', 'small', 'medium', 'large'), n('blur', 'Backdrop blur'), c('gradientEnd', 'Gradient end')
+  ],
+  States: [
+    c('hoverColor', 'Hover text'), c('hoverBackground', 'Hover fill'), c('focusColor', 'Focus ring'),
+    c('activeBackground', 'Active fill'), n('disabledOpacity', 'Disabled opacity', .1)
+  ]
+}
+
+function ColorField({ label, value, onChange, fallback = '#7c90ec' }: { label: string; value?: string; onChange: (value?: string) => void; fallback?: string }) {
+  return <div className="color-field">
+    <input aria-label={label} type="color" value={value ?? fallback} onChange={event => onChange(event.target.value)} />
+    <span>{value ?? 'Default'}</span>
+    {value && <button type="button" title={`Reset ${label}`} aria-label={`Reset ${label}`} onClick={() => onChange()}><RotateCcw size={11}/></button>}
+  </div>
+}
+
+function Section({ title, children, open = false }: { title: string; children: React.ReactNode; open?: boolean }) {
+  return <details className="inspector-section" open={open || undefined}>
+    <summary>{title}<ChevronDown size={14}/></summary><div className="inspector-body">{children}</div>
+  </details>
+}
+
+export function layerName(design: Design, id: string) {
+  return navById.get(id)?.label ?? (id.endsWith('.label') ? 'Label' : id.endsWith('.icon') ? 'Icon' : undefined)
+    ?? canvasLayers.find(layer => layer.id === id)?.label ?? design.visuals.find(layer => layer.id === id)?.label ?? id
+}
+
+export function Inspector({ design, ids, route, local, setLocal, onEdit, onReset, onTokens, onChooseIcon, onPosition }:
+{
+  design: Design; ids: string[]; route: string; local: boolean; setLocal: (value: boolean) => void;
+  onEdit: (update: LayerEdit) => void; onReset: () => void; onTokens: (update: Partial<Design['tokens']>) => void;
+  onChooseIcon: () => void; onPosition: (id: string, point: { x: number; y: number }) => void
+}) {
+  const [section, setSection] = useState('design')
+  const [linked, setLinked] = useState(true)
+  const id = ids[0]
+  const nav = navById.get(id)
+  const edit = layerFor(design, id, route)
+  const visual = design.visuals.find(layer => layer.id === id)
+  const updateStyle = (key: keyof LayerStyle, value: string | number | undefined) => {
+    const result = styleSchema.safeParse({ [key]: value })
+    if (result.success) onEdit({ style: result.data })
+  }
+
+  return <aside className="inspector" aria-label="Properties">
+    <div className="panel-tabs" role="tablist" aria-label="Inspector">
+      <button role="tab" aria-selected={section === 'design'} onClick={() => setSection('design')}>Design</button>
+      <button role="tab" aria-selected={section === 'tokens'} onClick={() => setSection('tokens')}>Tokens</button>
+    </div>
+    <div className="inspector-scroll">
+      {section === 'tokens' ? <Section title="Global tokens" open>
+        {(['accent', 'surface', 'text'] as const).map(key => <div className="field-row" key={key}><span>{key}</span>
+          <ColorField label={`Token ${key}`} value={design.tokens[key]} onChange={value => onTokens({ [key]: value })} /></div>)}
+        {(['radius', 'spacing', 'iconSize', 'duration'] as const).map(key => <label className="field-row" key={key}>
+          <span>{key === 'iconSize' ? 'Icon size' : key}</span>
+          <input aria-label={`Token ${key}`} type="number" min={0} max={key === 'duration' ? 2000 : 1600} value={design.tokens[key] ?? ''}
+            placeholder="Default" onChange={event => {
+              const value = event.target.value ? event.target.valueAsNumber : undefined
+              if (value === undefined || value >= 0 && value <= (key === 'duration' ? 2000 : 1600)) onTokens({ [key]: value })
+            }}/></label>)}
+        <label className="field-row"><span>Typeface</span><select aria-label="Token typeface" value={design.tokens.font ?? ''}
+          onChange={event => onTokens({ font: (event.target.value || undefined) as Design['tokens']['font'] })}>
+          <option value="">Default</option><option>system</option><option>serif</option><option>monospace</option></select></label>
+        <label className="field-row"><span>Surface shadow</span><select aria-label="Token shadow" value={design.tokens.shadow ?? ''}
+          onChange={event => onTokens({ shadow: (event.target.value || undefined) as Design['tokens']['shadow'] })}>
+          <option value="">Default</option>{['none','small','medium','large'].map(x => <option key={x}>{x}</option>)}</select></label>
+      </Section> : !id ? <p className="panel-empty">Select a layer to edit its properties.</p> : <>
+        <div className="selection-card">
+          <div className="selection-symbol">{nav ? '↗' : '◇'}</div>
+          <div><strong>{ids.length === 1 ? layerName(design, id) : `${ids.length} layers`}</strong><small>{nav ? 'Inherited navigation control' : visual ? 'Visual layer' : 'Canvas layer'}</small></div>
+          <div className="selection-actions">
+            <button type="button" aria-label={edit.hidden ? 'Show layer' : 'Hide layer'} title={edit.hidden ? 'Show layer' : 'Hide layer'}
+              onClick={() => onEdit({ hidden: !edit.hidden })}>{edit.hidden ? <EyeOff size={14}/> : <Eye size={14}/>}</button>
+            <button type="button" aria-label={edit.locked ? 'Unlock layer' : 'Lock layer'} title={edit.locked ? 'Unlock layer' : 'Lock layer'}
+              onClick={() => onEdit({ locked: !edit.locked })}>{edit.locked ? <Lock size={14}/> : <Unlock size={14}/>}</button>
+          </div>
+        </div>
+        <div className="scope-select"><label htmlFor="scope">Apply to</label><select id="scope" value={local ? 'page' : 'shared'} onChange={event => setLocal(event.target.value === 'page')}>
+          <option value="shared">All pages</option><option value="page">This page</option>
+        </select></div>
+        {nav && <Section title="Content" open>
+          <label className="field-row"><span>Display</span><select aria-label="Display" value={edit.display ?? 'both'}
+            disabled={edit.locked} onChange={event => onEdit({ display: event.target.value as LayerEdit['display'] })}>
+            <option value="both">Icon and text</option><option value="icon">Icon only</option><option value="text">Text only</option></select></label>
+          <label className="field-row"><span>Label</span><input aria-label="Label text" maxLength={120} value={edit.label ?? nav.label}
+            disabled={edit.locked} onChange={event => onEdit({ label: event.target.value })} /></label>
+          <button className="choose-icon" type="button" onClick={onChooseIcon} disabled={edit.locked}>
+            {edit.icon ? <SvgIcon icon={edit.icon.asset}/> : <Image size={16}/>}
+            <span>{edit.icon?.name ?? 'Original icon'}</span><span className="muted">Browse</span>
+          </button>
+          <div className="field-grid">
+            {(['Width', 'Height'] as const).map(axis => <label key={axis}><span>Icon {axis.toLowerCase()}</span>
+              <input aria-label={`Icon ${axis.toLowerCase()}`} type="number" min={0} max={1600}
+                value={edit[`icon${axis}`] ?? design.tokens.iconSize ?? 16} disabled={edit.locked}
+                onChange={event => {
+                  const value = event.target.valueAsNumber
+                  if (!Number.isFinite(value) || value < 0 || value > 1600) return
+                  onEdit(linked ? { iconWidth: value, iconHeight: value } : { [`icon${axis}`]: value })
+                }}/></label>)}
+          </div>
+          <label className="checkbox"><input type="checkbox" checked={linked} onChange={event => setLinked(event.target.checked)}/> Link icon dimensions</label>
+          <div className="field-row"><span>Icon color</span><ColorField label="Icon color" value={edit.iconColor} onChange={value => { if (!edit.locked) onEdit({ iconColor: value }) }}/></div>
+          <div className="field-grid">
+            {([
+              ['iconRotation','Rotation',-360,360,1], ['iconOpacity','Opacity',0,1,.1],
+              ['iconPadding','Icon padding',0,1600,1], ['iconMargin','Icon margin',-1600,1600,1],
+              ...(edit.icon?.asset.nodes.some(node => node.attributes.stroke && node.attributes.stroke !== 'none')
+                ? [['iconStroke','Stroke width',.25,12,.25] as const] : [])
+            ] as const).map(([key, label, min, max, step]) => <label key={key}><span>{label}</span>
+              <input aria-label={label} type="number" min={min} max={max} step={step} placeholder="Default" value={edit[key] ?? ''}
+                disabled={edit.locked} onChange={event => {
+                  const value = event.target.value === '' ? undefined : event.target.valueAsNumber
+                  if (value === undefined || value >= min && value <= max) onEdit({ [key]: value })
+                }}/></label>)}
+          </div>
+        </Section>}
+        {(visual || id.endsWith('.label') || id === 'overlay.heading' || id === 'overlay.toast') && <Section title="Text" open>
+          <label className="field-row"><span>Text</span><input aria-label="Layer text" maxLength={120} value={edit.label ?? visual?.label ?? ''}
+            disabled={edit.locked} onChange={event => onEdit({ label: event.target.value })}/></label>
+        </Section>}
+        {visual && <Section title="Position" open><div className="field-grid">
+          {(['x','y'] as const).map(axis => <label key={axis}><span>{axis.toUpperCase()}</span>
+            <input aria-label={axis.toUpperCase()} type="number" min={-1600} max={1600} value={visual[axis]} disabled={edit.locked}
+              onChange={event => {
+                const value = event.target.valueAsNumber
+                if (value >= -1600 && value <= 1600) onPosition(id, { x: visual.x, y: visual.y, [axis]: value })
+              }}/></label>)}
+        </div></Section>}
+        {Object.entries(fields).filter(([group]) => group !== 'States' || nav).map(([group, entries]) => <Section key={group} title={group} open={group === 'Layout'}>
+          <div className="field-grid">{entries.map(field => <label key={field.key}><span>{field.label}</span>
+            {field.kind === 'select' ? <select aria-label={field.label} disabled={edit.locked} value={edit.style?.[field.key] ?? ''}
+              onChange={event => updateStyle(field.key, event.target.value || undefined)}>
+              <option value="">Default</option>{field.options?.map(option => <option key={option}>{option}</option>)}
+            </select> : field.kind === 'color'
+              ? <ColorField label={field.label} value={edit.style?.[field.key] as string | undefined}
+                onChange={value => { if (!edit.locked) updateStyle(field.key, value) }} />
+              : <input aria-label={field.label} type="number" step={field.step} placeholder="Auto" disabled={edit.locked}
+                value={edit.style?.[field.key] ?? ''} onChange={event => updateStyle(field.key, event.target.value === '' ? undefined : event.target.valueAsNumber)} />}
+          </label>)}</div>
+        </Section>)}
+        <Section title="Interaction" open>
+          {nav ? <><div className="read-only"><span>Command</span><code>{nav.action}</code></div>
+            <div className="read-only"><span>Destination</span><code>{nav.route}</code></div>
+            <div className="read-only"><span>Accessible name</span><code>{nav.label}</code></div>
+            <div className="read-only"><span>Source</span><code>Desktop sidebar</code></div></>
+            : <p className="muted">Presentation properties only.</p>}
+        </Section>
+        <button type="button" className="reset-layer" onClick={onReset}><RotateCcw size={13}/> Reset selected</button>
+      </>}
+    </div>
+  </aside>
+}

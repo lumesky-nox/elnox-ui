@@ -1,0 +1,80 @@
+[
+  {
+    "id": "session-import",
+    "path": "/session-import",
+    "view": "session-import",
+    "label": "Session import"
+  },
+  {
+    "id": "new",
+    "path": "/",
+    "view": "chat",
+    "label": "Chat"
+  },
+  {
+    "id": "settings",
+    "path": "/settings",
+    "view": "settings",
+    "label": "Settings"
+  },
+  {
+    "id": "command-center",
+    "path": "/command-center",
+    "view": "command-center",
+    "label": "Command Center"
+  },
+  {
+    "id": "capabilities",
+    "path": "/capabilities",
+    "view": "capabilities",
+    "label": "Capabilities"
+  },
+  {
+    "id": "messaging",
+    "path": "/messaging",
+    "view": "messaging",
+    "label": "Messaging"
+  },
+  {
+    "id": "webhooks",
+    "path": "/webhooks",
+    "view": "webhooks",
+    "label": "Webhooks"
+  },
+  {
+    "id": "artifacts",
+    "path": "/artifacts",
+    "view": "artifacts",
+    "label": "Artifacts"
+  },
+  {
+    "id": "cron",
+    "path": "/cron",
+    "view": "cron",
+    "label": "Scheduled jobs"
+  },
+  {
+    "id": "inbox",
+    "path": "/inbox",
+    "view": "inbox",
+    "label": "Inbox"
+  },
+  {
+    "id": "profiles",
+    "path": "/profiles",
+    "view": "profiles",
+    "label": "Profiles"
+  },
+  {
+    "id": "agents",
+    "path": "/agents",
+    "view": "agents",
+    "label": "Agent activity"
+  },
+  {
+    "id": "starmap",
+    "path": "/starmap",
+    "view": "starmap",
+    "label": "Starmap"
+  }
+]

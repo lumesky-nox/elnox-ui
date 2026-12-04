@@ -1,0 +1,2487 @@
+{
+  "features": [
+    {
+      "id": "SH01 A",
+      "label": "Owned Fenko startup",
+      "source": "electron/elnox-native-window.ts",
+      "route": "Owned app",
+      "availability": "Installed Linux alpha",
+      "gate": "After receipt and verified backend",
+      "activation": "Run hosted native fixture",
+      "prerequisite": "Enrolled mock runtime",
+      "states": "Admission, start, ready, refusal"
+    },
+    {
+      "id": "SH02 A",
+      "label": "Fenko conversation list",
+      "source": "src/app/chat/elnox-chat-workspace.tsx",
+      "route": "Owned app",
+      "availability": "Installed Linux alpha",
+      "gate": "Left rail on mount",
+      "activation": "Create synthetic conversations",
+      "prerequisite": "Owned bridge",
+      "states": "Empty, populated, selected, disabled during turn"
+    },
+    {
+      "id": "SH03 A",
+      "label": "Fenko connection status",
+      "source": "src/app/chat/elnox-chat-workspace.tsx",
+      "route": "Owned app",
+      "availability": "Installed Linux alpha",
+      "gate": "Header",
+      "activation": "Exercise bridge fixture",
+      "prerequisite": "Owned bridge",
+      "states": "Connecting, connected, disconnected"
+    },
+    {
+      "id": "SH04 A",
+      "label": "Fenko text turn and Stop",
+      "source": "src/app/chat/elnox-chat-workspace.tsx",
+      "route": "Owned app",
+      "availability": "Installed Linux alpha",
+      "gate": "Composer shown, Stop during turn",
+      "activation": "Stream from enrolled fixture",
+      "prerequisite": "Owned bridge and mock provider",
+      "states": "Disabled, active, stop, error, interrupted"
+    },
+    {
+      "id": "SH05 A",
+      "label": "Sandboxed Windows startup probe",
+      "source": "electron/elnox-windows-window.ts",
+      "route": "Owned app",
+      "availability": "Installed Windows alpha",
+      "gate": "Probe after admission",
+      "activation": "Inspect native CI",
+      "prerequisite": "Verified NTFS lease and handoff",
+      "states": "Start, second window refused, forced shutdown, reopen"
+    },
+    {
+      "id": "SH06 F",
+      "label": "Windows Fenko chat and macOS packaged Electron",
+      "source": "electron/elnox-entry.ts",
+      "route": "Owned app",
+      "availability": "Platform gap",
+      "gate": "Withheld",
+      "activation": "Use Linux evidence for visual reference",
+      "prerequisite": "Canonical worker on Windows, desktop runtime on Darwin",
+      "states": "Pending"
+    },
+    {
+      "id": "SH07 A",
+      "label": "Main workspace and app titlebar",
+      "source": "src/app/contrib/wiring.tsx",
+      "route": "Shell",
+      "availability": "Inherited",
+      "gate": "Shown in normal window",
+      "activation": "Launch disposable inherited renderer",
+      "prerequisite": "Full shell entry",
+      "states": "Standard, overlay hides clusters, narrow"
+    },
+    {
+      "id": "SH08 A",
+      "label": "Sessions sidebar",
+      "source": "src/app/chat/sidebar/index.tsx",
+      "route": "Shell",
+      "availability": "Inherited",
+      "gate": "Shown by Default layout",
+      "activation": "Ctrl+B or sidebar chevron",
+      "prerequisite": "Full shell",
+      "states": "Open, collapsed, unread, search"
+    },
+    {
+      "id": "SH09 A",
+      "label": "Sidebar navigation",
+      "source": "src/app/chat/sidebar/nav-items.tsx",
+      "route": "Shell",
+      "availability": "Inherited",
+      "gate": "Capability and tier filtered",
+      "activation": "Open sidebar",
+      "prerequisite": "Full shell",
+      "states": "Selected, collapsed, hidden rows"
+    },
+    {
+      "id": "SH10 B",
+      "label": "Artifacts and Scheduled Jobs sidebar entries",
+      "source": "src/app/chat/sidebar/nav-items.tsx",
+      "route": "Shell",
+      "availability": "Inherited",
+      "gate": "Advanced tier",
+      "activation": "Advanced or palette in Simple",
+      "prerequisite": "Full shell",
+      "states": "Row shown, route reachable from palette"
+    },
+    {
+      "id": "SH11 C",
+      "label": "Inbox badge",
+      "source": "src/app/chat/sidebar/inbox-nav-badge.tsx",
+      "route": "/inbox",
+      "availability": "Inherited server feature",
+      "gate": "Capability filtered, both interface modes",
+      "activation": "Use seeded inbox fixture",
+      "prerequisite": "Inbox capability",
+      "states": "Hidden, unread count, no unread"
+    },
+    {
+      "id": "SH12 A",
+      "label": "Profile rail",
+      "source": "src/store/profile-rail-prefs.ts",
+      "route": "Shell",
+      "availability": "Native inherited",
+      "gate": "Preference true, single-profile condensation may apply",
+      "activation": "Toggle from palette or layout editor",
+      "prerequisite": "Profile roster",
+      "states": "Condensed, expanded, drag, profile errors"
+    },
+    {
+      "id": "SH13 B",
+      "label": "System status bar",
+      "source": "src/store/statusbar-prefs.ts",
+      "route": "Shell",
+      "availability": "Inherited",
+      "gate": "True in fresh Advanced, usually hidden in Simple",
+      "activation": "Ctrl+Shift+S",
+      "prerequisite": "Full shell",
+      "states": "Hidden, rearranged, sign-in exception"
+    },
+    {
+      "id": "SH14 C",
+      "label": "Status readouts and menus",
+      "source": "src/app/shell/hooks/use-statusbar-items.tsx",
+      "route": "Shell",
+      "availability": "Inherited",
+      "gate": "Per item, active connection or session",
+      "activation": "Inspect with fixture",
+      "prerequisite": "Status payload, enabled items",
+      "states": "Gateway, profile, model, effort, approval, spend, usage"
+    },
+    {
+      "id": "SH15 B",
+      "label": "Layout selector and editor",
+      "source": "src/components/pane-shell/tree/renderer/layout-picker.tsx",
+      "route": "Shell",
+      "availability": "Inherited",
+      "gate": "Dialog closed",
+      "activation": "Titlebar Layout button, choose preset",
+      "prerequisite": "Main window",
+      "states": "Simple presets, Advanced presets, edit, revert"
+    },
+    {
+      "id": "SH16 B",
+      "label": "Split, dock and floating panes",
+      "source": "src/components/pane-shell/tree/renderer/floating-panes.tsx",
+      "route": "Shell",
+      "availability": "Inherited",
+      "gate": "Floating closed",
+      "activation": "Use layout editor with fixture panes",
+      "prerequisite": "Main desktop",
+      "states": "Drag, resize, snap, narrow reveal"
+    },
+    {
+      "id": "SH17 B",
+      "label": "Tab strip and overflow",
+      "source": "src/components/pane-shell/tree/renderer/tree-group.tsx",
+      "route": "Shell",
+      "availability": "Inherited",
+      "gate": "Zone policy and tab count",
+      "activation": "Ctrl+Alt+T",
+      "prerequisite": "Workspace zone",
+      "states": "Tab strip, hidden, overflow, drag, compact"
+    },
+    {
+      "id": "SH18 B",
+      "label": "Additional native windows",
+      "source": "src/store/windows.ts",
+      "route": "Shell",
+      "availability": "Native inherited",
+      "gate": "On demand",
+      "activation": "Palette New Window",
+      "prerequisite": "Native full shell",
+      "states": "Primary, secondary, browser, HUD"
+    },
+    {
+      "id": "SH19 B",
+      "label": "Sidebar placement and sizing",
+      "source": "src/store/layout.ts",
+      "route": "Shell",
+      "availability": "Inherited",
+      "gate": "Sidebar left",
+      "activation": "Titlebar swap arrows, drag divider",
+      "prerequisite": "Main window",
+      "states": "Left, right, minimized, narrow"
+    },
+    {
+      "id": "SH20 C",
+      "label": "Session close and work-in-progress confirmation",
+      "source": "src/app/contrib/controller.tsx",
+      "route": "Shell",
+      "availability": "Inherited",
+      "gate": "Active or input-blocked session tab",
+      "activation": "Close a synthetic in-flight tab and dismiss",
+      "prerequisite": "Active work",
+      "states": "Waiting, cancel close, confirm, focus return"
+    },
+    {
+      "id": "SH21 C",
+      "label": "Notice bars and terms",
+      "source": "src/app/shell/butterbar.tsx",
+      "route": "Shell",
+      "availability": "Inherited and account",
+      "gate": "Registered status or terms trigger",
+      "activation": "Use in-memory notification fixture",
+      "prerequisite": "Matching provider/host event",
+      "states": "Hidden, transient, interactive, dismissed"
+    },
+    {
+      "id": "SH22 B",
+      "label": "Keep-awake overlay and indicator",
+      "source": "src/app/wake-indicator/wake-indicator-app.tsx",
+      "route": "Native overlay",
+      "availability": "Native inherited",
+      "gate": "Supported host, configured keep-awake",
+      "activation": "Capture mock state and preference",
+      "prerequisite": "Native system capability",
+      "states": "Idle, active, suppressed, unsupported"
+    },
+    {
+      "id": "SH23 A",
+      "label": "Search and command palette",
+      "source": "src/app/command-palette/index.tsx",
+      "route": "Shell",
+      "availability": "Inherited",
+      "gate": "Closed until invoked",
+      "activation": "Ctrl+K or Ctrl+P",
+      "prerequisite": "Full shell",
+      "states": "Sections, history, no results, contributed rows"
+    },
+    {
+      "id": "SH24 A",
+      "label": "Find in page",
+      "source": "src/components/find-bar.tsx",
+      "route": "Shell",
+      "availability": "Native inherited",
+      "gate": "Closed",
+      "activation": "Ctrl+F",
+      "prerequisite": "Searchable current content",
+      "states": "Matches, no matches, counter, dismiss"
+    },
+    {
+      "id": "SH25 A",
+      "label": "Context menus and tooltips",
+      "source": "src/app/context-menu",
+      "route": "Shell",
+      "availability": "Inherited / native host",
+      "gate": "On pointer or focus",
+      "activation": "Right-click disposable item",
+      "prerequisite": "Appropriate surface",
+      "states": "Disabled items, hover, nested menu, keyboard focus"
+    },
+    {
+      "id": "SH26 C",
+      "label": "Notification center and toasts",
+      "source": "src/components/notifications.tsx",
+      "route": "Shell",
+      "availability": "Inherited",
+      "gate": "Event-driven",
+      "activation": "Trigger safe error fixture",
+      "prerequisite": "Internal notification event",
+      "states": "Progress, action, error, close"
+    },
+    {
+      "id": "SH27 B",
+      "label": "Focus HUD / floating chat",
+      "source": "src/app/hud",
+      "route": "HUD window",
+      "availability": "Native inherited",
+      "gate": "Closed",
+      "activation": "Ctrl+Shift+H on disposable host",
+      "prerequisite": "Native HUD capabilities",
+      "states": "Docked, floating, snap, input focus"
+    },
+    {
+      "id": "SH28 B",
+      "label": "Quick Entry",
+      "source": "src/app/settings/quick-entry-settings.tsx",
+      "route": "Native overlay",
+      "availability": "Native inherited",
+      "gate": "Setting and platform support",
+      "activation": "Read setting, use fixture",
+      "prerequisite": "Native global shortcut available",
+      "states": "Overlay idle, sending, error, shortcut conflict"
+    },
+    {
+      "id": "SH29 B",
+      "label": "Tray and minimize preference",
+      "source": "src/app/settings/minimize-to-tray-setting.tsx",
+      "route": "Shell / OS",
+      "availability": "Native inherited",
+      "gate": "Support and user setting",
+      "activation": "Inspect toggle and OS tray",
+      "prerequisite": "Native tray support",
+      "states": "Resident, show window, quit"
+    },
+    {
+      "id": "SH30 E",
+      "label": "Intro Demo layout",
+      "source": "src/app/contrib/layout-presets.ts",
+      "route": "Onboarding",
+      "availability": "Inherited internal",
+      "gate": "Unlisted",
+      "activation": "Run first-run fixture",
+      "prerequisite": "First-run layout borrow",
+      "states": "Solo chat, restore user placement"
+    },
+    {
+      "id": "CH01 A",
+      "label": "New and existing conversation",
+      "source": "src/app/chat/index.tsx",
+      "route": "/ and /:id",
+      "availability": "Inherited",
+      "gate": "New at /, existing on selection",
+      "activation": "Open a disposable session",
+      "prerequisite": "Full shell and usable connection",
+      "states": "Blank, prompt, saved, active"
+    },
+    {
+      "id": "CH02 C",
+      "label": "History hydration and restore",
+      "source": "src/app/chat/session-view.tsx",
+      "route": "/:id",
+      "availability": "Inherited",
+      "gate": "Session data needed",
+      "activation": "Reopen seeded session",
+      "prerequisite": "Session owner and display access",
+      "states": "Loading, stale cache, restored, gone"
+    },
+    {
+      "id": "CH03 A",
+      "label": "Sidebar session search and filters",
+      "source": "src/app/chat/sidebar/index.tsx",
+      "route": "Sidebar",
+      "availability": "Inherited",
+      "gate": "Search on demand",
+      "activation": "Type a synthetic title",
+      "prerequisite": "Seeded history for matches",
+      "states": "Empty, matches, filtered agent and project"
+    },
+    {
+      "id": "CH04 B",
+      "label": "Pin, rename, archive and unarchive",
+      "source": "src/app/chat/session-tile-actions.ts",
+      "route": "Sidebar and chat",
+      "availability": "Inherited",
+      "gate": "Context menu",
+      "activation": "Use named synthetic session",
+      "prerequisite": "Session write capability",
+      "states": "Pinned, renamed, archived, archived list"
+    },
+    {
+      "id": "CH05 C",
+      "label": "Session sources and project grouping",
+      "source": "src/store/layout.ts",
+      "route": "Sidebar",
+      "availability": "Inherited",
+      "gate": "Source groups need matching sessions",
+      "activation": "Use fixture history",
+      "prerequisite": "Source metadata",
+      "states": "Date, profile, workspace, cron and messaging"
+    },
+    {
+      "id": "CH06 C",
+      "label": "Concurrent conversation tiles",
+      "source": "src/app/chat/route-tile.tsx",
+      "route": "Workspace",
+      "availability": "Inherited",
+      "gate": "On demand",
+      "activation": "Open two synthetic sessions",
+      "prerequisite": "Session owner bindings",
+      "states": "Front, behind, streaming, unread dot"
+    },
+    {
+      "id": "CH07 C",
+      "label": "Streaming and interrupted reply",
+      "source": "src/app/session/hooks/use-message-stream",
+      "route": "/:id",
+      "availability": "Inherited",
+      "gate": "On turn",
+      "activation": "Existing local mock provider",
+      "prerequisite": "Stream events",
+      "states": "Delta, final, interrupted, reconnect"
+    },
+    {
+      "id": "CH08 A",
+      "label": "Transcript Markdown and links",
+      "source": "src/components/assistant-ui/thread",
+      "route": "/:id",
+      "availability": "Shared renderer",
+      "gate": "On content",
+      "activation": "Send fixture Markdown",
+      "prerequisite": "Assistant content",
+      "states": "Prose, headings, table, list, safe link"
+    },
+    {
+      "id": "CH09 A",
+      "label": "Code, math and copying",
+      "source": "src/components/assistant-ui/thread",
+      "route": "/:id",
+      "availability": "Shared renderer",
+      "gate": "On content",
+      "activation": "Fixture with fenced code and math",
+      "prerequisite": "Matching content",
+      "states": "Highlighted, plain, long horizontal overflow, copied"
+    },
+    {
+      "id": "CH10 C",
+      "label": "Mermaid, SVG and listing fences",
+      "source": "src/components/assistant-ui/embeds/registry.tsx",
+      "route": "/:id and previews",
+      "availability": "Built-in rich fences",
+      "gate": "On eligible rendered content",
+      "activation": "Render small synthetic Mermaid and SVG",
+      "prerequisite": "Lazy renderer plus valid fence, untrusted text falls back",
+      "states": "Source while loading, rendered, unsafe/invalid fallback, zoom"
+    },
+    {
+      "id": "CH11 C",
+      "label": "Image and attachment composer",
+      "source": "src/app/chat/composer",
+      "route": "/:id",
+      "availability": "Inherited",
+      "gate": "Pick/drop/paste when permitted",
+      "activation": "Add synthetic PNG or text",
+      "prerequisite": "Attachment type, owner and host support",
+      "states": "Pending, thumbnail, rejected, removed"
+    },
+    {
+      "id": "CH12 C",
+      "label": "Transcript image/file/audio media",
+      "source": "src/components/assistant-ui/thread",
+      "route": "/:id",
+      "availability": "Shared renderer",
+      "gate": "Renderable payload",
+      "activation": "Reopen synthetic image fixture",
+      "prerequisite": "Media part and access",
+      "states": "Loading, opened, unsupported, retry"
+    },
+    {
+      "id": "CH13 B",
+      "label": "Reactions, copy and message actions",
+      "source": "src/components/assistant-ui/thread/message-reactions.tsx",
+      "route": "/:id",
+      "availability": "Inherited",
+      "gate": "Message eligibility and integration",
+      "activation": "Hover synthetic reply",
+      "prerequisite": "Eligible message",
+      "states": "Hover, selected, copied, unavailable"
+    },
+    {
+      "id": "CH14 C",
+      "label": "Model picker and visibility",
+      "source": "src/components/model-picker.tsx",
+      "route": "Composer and status bar",
+      "availability": "Inherited",
+      "gate": "Catalog and configured connection",
+      "activation": "Open model picker against fixture",
+      "prerequisite": "Provider model list",
+      "states": "Loading, filtered, unavailable, hidden, chosen"
+    },
+    {
+      "id": "CH15 C",
+      "label": "Reasoning effort and speed tier",
+      "source": "src/app/shell/reasoning-menu-panel.tsx",
+      "route": "Composer and status bar",
+      "availability": "Inherited",
+      "gate": "Model and provider support",
+      "activation": "Use fixture advertising distinct efforts",
+      "prerequisite": "Capability metadata",
+      "states": "None, automatic, effort selected, unavailable"
+    },
+    {
+      "id": "CH16 C",
+      "label": "Composer voice control and speech state",
+      "source": "src/app/chat/composer/voice-menu.tsx",
+      "route": "/:id",
+      "availability": "Inherited",
+      "gate": "Voice capability, host and config",
+      "activation": "Replay fixture voice state without mic grant",
+      "prerequisite": "STT/TTS or realtime backend for live use",
+      "states": "Idle, recording, speaking, rejected"
+    },
+    {
+      "id": "CH17 B",
+      "label": "Restored drafts and Undo",
+      "source": "src/app/chat/composer/restored-draft-notice.tsx",
+      "route": "/",
+      "availability": "Inherited",
+      "gate": "Scoped missing-session draft recovered",
+      "activation": "Replay lost session and unsent text",
+      "prerequisite": "Prior draft with compatible source scope",
+      "states": "Restored strip, undo, hidden in other session"
+    },
+    {
+      "id": "CH18 C",
+      "label": "Transcript rewind and edit",
+      "source": "src/app/chat/session-tile-actions.ts",
+      "route": "/:id",
+      "availability": "Inherited",
+      "gate": "Eligible authoritative history tail",
+      "activation": "Existing rewind fixture",
+      "prerequisite": "Owner and stored message identity",
+      "states": "Edit, continue/rewind, failed, history refreshed"
+    },
+    {
+      "id": "CH19 B",
+      "label": "Thinking and reasoning disclosure",
+      "source": "src/store/reasoning-disclosure.ts",
+      "route": "/:id",
+      "availability": "Inherited",
+      "gate": "Payload needed, Simple starts collapsed",
+      "activation": "Expand reasoning in fixture",
+      "prerequisite": "Model sends reasoning text",
+      "states": "Waiting, live, duration, expanded, replay"
+    },
+    {
+      "id": "CH20 C",
+      "label": "Usage, context and prompt cache",
+      "source": "src/app/shell/context-usage-panel.tsx",
+      "route": "Status bar",
+      "availability": "Inherited",
+      "gate": "Usage and token metadata",
+      "activation": "Inspect populated status in fixture",
+      "prerequisite": "Reached session",
+      "states": "Empty, normal, near limit, breakdown"
+    },
+    {
+      "id": "CH21 C",
+      "label": "Cancel, queue, steer and pause",
+      "source": "src/app/chat/composer",
+      "route": "/:id",
+      "availability": "Inherited",
+      "gate": "Active run and owner supports action",
+      "activation": "Use slow mocked reply",
+      "prerequisite": "Active turn",
+      "states": "Stop, paused queue, steer, refusal"
+    },
+    {
+      "id": "CH22 C",
+      "label": "Retry, regenerate and recovery actions",
+      "source": "src/app/chat/resume-exhausted-overlay.tsx",
+      "route": "/:id",
+      "availability": "Inherited",
+      "gate": "On eligible failure",
+      "activation": "Use interrupted or exhausted fixture",
+      "prerequisite": "Recoverable connection or session",
+      "states": "Retry offered, regenerate at eligible tail, refusal, exhausted, draft fallback"
+    },
+    {
+      "id": "CH23 C",
+      "label": "Tool activity groups and states",
+      "source": "src/components/assistant-ui/thread",
+      "route": "/:id",
+      "availability": "Inherited",
+      "gate": "Tool events exist",
+      "activation": "Replay Alt 2 synthetic tool events",
+      "prerequisite": "Tool IDs and session ownership",
+      "states": "Running, complete, failed, cancelled, grouped"
+    },
+    {
+      "id": "CH24 B",
+      "label": "Technical tool details",
+      "source": "src/store/tool-view.ts",
+      "route": "/:id",
+      "availability": "Inherited",
+      "gate": "Product by default",
+      "activation": "Settings Appearance → Chat display",
+      "prerequisite": "Tool arguments and results present",
+      "states": "Collapsed, expanded, redacted, truncated"
+    },
+    {
+      "id": "CH25 B",
+      "label": "Inline tool diffs and changed files",
+      "source": "src/store/tool-view.ts",
+      "route": "/:id",
+      "availability": "Inherited",
+      "gate": "Inline diff eligible, hidden in Simple",
+      "activation": "Advanced and seeded diff",
+      "prerequisite": "Structured diff metadata",
+      "states": "Added, removed, summary, expanded"
+    },
+    {
+      "id": "CH26 C",
+      "label": "Clarification and approval",
+      "source": "src/components/prompt-overlays.tsx",
+      "route": "/:id and overlay",
+      "availability": "Inherited",
+      "gate": "Valid waiting request",
+      "activation": "Use synthetic prompt/approval events",
+      "prerequisite": "Owning session and approval route",
+      "states": "Options, typed response, deny, expiry, dismiss"
+    },
+    {
+      "id": "CH27 C",
+      "label": "Protected vault prompts",
+      "source": "src/components/prompt-overlays.tsx",
+      "route": "/:id and overlay",
+      "availability": "Inherited",
+      "gate": "Valid vault request",
+      "activation": "Use mock vault tests",
+      "prerequisite": "Owner, vault capability",
+      "states": "Unlock, save login, code, cancellation"
+    },
+    {
+      "id": "CH28 C",
+      "label": "Subagent activity in transcript",
+      "source": "src/components/assistant-ui/thread",
+      "route": "/:id",
+      "availability": "Inherited",
+      "gate": "Delegation event",
+      "activation": "Replay delegation fixture",
+      "prerequisite": "Owned child IDs",
+      "states": "Pending, tool use, finished, failed, interrupted"
+    },
+    {
+      "id": "CH29 C",
+      "label": "Background and handoff notifications",
+      "source": "src/app/session/hooks/use-message-stream",
+      "route": "/:id and sidebar",
+      "availability": "Inherited",
+      "gate": "Background completion or source event",
+      "activation": "Fixture and tab change",
+      "prerequisite": "Owning session and source",
+      "states": "Live activity, after-turn update, unread"
+    },
+    {
+      "id": "CH30 C",
+      "label": "Slash commands and @ completion",
+      "source": "src/app/chat/composer",
+      "route": "/:id",
+      "availability": "Inherited",
+      "gate": "Composer, registry and context",
+      "activation": "Type / and @ in empty draft",
+      "prerequisite": "Gateway/plugin for capability rows",
+      "states": "Menu, matches, permission-gated action"
+    },
+    {
+      "id": "WS01 B",
+      "label": "File browser",
+      "source": "src/app/right-sidebar/files/tree.tsx",
+      "route": "Workspace",
+      "availability": "Inherited",
+      "gate": "Tree/preset preference, Simple closes",
+      "activation": "Ctrl+J or palette Show Files",
+      "prerequisite": "Disposable project and host FS bridge",
+      "states": "Empty, loading, populated, unavailable"
+    },
+    {
+      "id": "WS02 C",
+      "label": "File open, preview, edit and download",
+      "source": "src/app/right-sidebar/file-actions.tsx",
+      "route": "Workspace",
+      "availability": "Inherited",
+      "gate": "File selection and origin",
+      "activation": "Open synthetic README/PNG",
+      "prerequisite": "File access and supported type",
+      "states": "Text, source, media, large, missing, denied"
+    },
+    {
+      "id": "WS03 C",
+      "label": "File tabs and browser preview",
+      "source": "src/app/chat/preview-tile.tsx",
+      "route": "Workspace",
+      "availability": "Inherited",
+      "gate": "On demand",
+      "activation": "Ctrl+Shift+L, local blank page or synthetic file",
+      "prerequisite": "Native preview or host fallback",
+      "states": "Loading, pinned, error, popped out"
+    },
+    {
+      "id": "WS04 C",
+      "label": "Browser console and file editor",
+      "source": "src/app/chat/right-rail/preview-console.tsx",
+      "route": "Workspace",
+      "availability": "Native inherited",
+      "gate": "Guest active and console opened",
+      "activation": "Preview a static local fixture",
+      "prerequisite": "Native preview and console capability",
+      "states": "Empty, log, error, close, reload"
+    },
+    {
+      "id": "WS05 C",
+      "label": "Browser profile consent",
+      "source": "src/app/chat/right-rail/real-profile-consent-dialog.tsx",
+      "route": "Preview modal",
+      "availability": "Native inherited",
+      "gate": "Real browser profile request",
+      "activation": "Synthetic consent test only",
+      "prerequisite": "Current session and eligible browser pane",
+      "states": "Allow/deny choices, dismissed, ownership failure"
+    },
+    {
+      "id": "WS06 C",
+      "label": "Preview vault fill picker",
+      "source": "src/app/chat/right-rail/preview-vault-picker.tsx",
+      "route": "Preview modal",
+      "availability": "Inherited",
+      "gate": "Scoped vault action",
+      "activation": "Test with empty/fake vault",
+      "prerequisite": "Vault owner and browser tab",
+      "states": "Locked, no match, fill scope, expired, denied"
+    },
+    {
+      "id": "WS07 C",
+      "label": "Plugin preview consent",
+      "source": "src/app/contrib/plugin-preview-consent-dialog.tsx",
+      "route": "Preview modal",
+      "availability": "Contribution / native",
+      "gate": "Plugin asks to use preview script channel",
+      "activation": "Use existing DOM fixture to see choice",
+      "prerequisite": "Plugin, owner and preview context",
+      "states": "Pending, approval options, refusal"
+    },
+    {
+      "id": "WS08 C",
+      "label": "Browser find, annotations and screen",
+      "source": "src/app/chat/right-rail",
+      "route": "Workspace",
+      "availability": "Inherited",
+      "gate": "Preview context and capability",
+      "activation": "Static local preview fixture",
+      "prerequisite": "Local preview surface",
+      "states": "Empty, popup, annotation, denied"
+    },
+    {
+      "id": "WS09 B",
+      "label": "Terminal and multiple tabs",
+      "source": "src/app/right-sidebar/terminal/workspace.tsx",
+      "route": "Workspace",
+      "availability": "Inherited",
+      "gate": "Normally closed, Simple rests closed",
+      "activation": "Ctrl+backtick in disposable workspace",
+      "prerequisite": "PTY and allowed backend",
+      "states": "Start, running, multiple, exited, retry"
+    },
+    {
+      "id": "WS10 C",
+      "label": "Agent process output and revived history",
+      "source": "src/app/right-sidebar/terminal/agent-terminal-stream.ts",
+      "route": "Workspace",
+      "availability": "Inherited",
+      "gate": "Scoped agent terminal session",
+      "activation": "Replayed PTY output, no commands",
+      "prerequisite": "Agent terminal capability",
+      "states": "Waiting, streaming, restored, gone"
+    },
+    {
+      "id": "WS11 B",
+      "label": "Review and Git diff",
+      "source": "src/app/right-sidebar/review/index.tsx",
+      "route": "Workspace",
+      "availability": "Inherited",
+      "gate": "Closed by default",
+      "activation": "Ctrl+G in dummy Git repository",
+      "prerequisite": "Git/worktree context",
+      "states": "Empty, diff, progress, error"
+    },
+    {
+      "id": "WS12 C",
+      "label": "Git worktree, branch and review actions",
+      "source": "src/app/right-sidebar/review/ship-bar.tsx",
+      "route": "Workspace",
+      "availability": "Inherited",
+      "gate": "Git repo and scoped permissions",
+      "activation": "Inspect fixture only",
+      "prerequisite": "Git metadata and relevant tooling",
+      "states": "Unavailable, ready, staged, confirm"
+    },
+    {
+      "id": "WS13 C",
+      "label": "Project launch and default directory",
+      "source": "src/app/shell/hooks/use-change-workspace.ts",
+      "route": "Workspace",
+      "availability": "Native inherited",
+      "gate": "On demand",
+      "activation": "Ctrl+O or palette within fixture",
+      "prerequisite": "Native folder picker or remote result",
+      "states": "No folder, recent, project selected"
+    },
+    {
+      "id": "WS14 C",
+      "label": "Git project branch handoff",
+      "source": "src/app/chat/composer/hooks/use-composer-branch.ts",
+      "route": "Composer",
+      "availability": "Native inherited",
+      "gate": "Local Git CWD",
+      "activation": "Use synthetic project and inspect action",
+      "prerequisite": "Worktree support",
+      "states": "Draft carried, branch picker, remote hides action"
+    },
+    {
+      "id": "WS15 C",
+      "label": "Artifacts library",
+      "source": "src/app/artifacts/index.tsx",
+      "route": "/artifacts",
+      "availability": "Inherited",
+      "gate": "Page available, results depend on artifacts",
+      "activation": "Palette Artifacts and seeded fixture",
+      "prerequisite": "Artifact-capable gateway",
+      "states": "Empty, populated, selected, detail/error"
+    },
+    {
+      "id": "WS16 C",
+      "label": "Artifact preview and interactive embeds",
+      "source": "src/components/assistant-ui/embeds/registry.tsx",
+      "route": "/:id and workspace",
+      "availability": "Inherited / plugin",
+      "gate": "Typed artifact or registered embed",
+      "activation": "Fixture local HTML or validated synthetic embed",
+      "prerequisite": "Preview/registration and owner",
+      "states": "Fallback, loading, version, unauthorized"
+    },
+    {
+      "id": "WS17 F",
+      "label": "General automation editor and Git hosting dashboard",
+      "source": "src/app/contrib/surfaces.tsx",
+      "route": "Workspace",
+      "availability": "No first-class surface found",
+      "gate": "No route",
+      "activation": "Use available Jobs/Git surfaces in review",
+      "prerequisite": "Separate implementation",
+      "states": "Unavailable"
+    },
+    {
+      "id": "IN01 C",
+      "label": "Profile SOUL editor and export",
+      "source": "src/app/chat/sidebar/profile-launch-menu.tsx",
+      "route": "Profile menu",
+      "availability": "Inherited",
+      "gate": "Local/remote support and selected profile",
+      "activation": "Open readonly fixture with missing SOUL",
+      "prerequisite": "Matching owned profile",
+      "states": "Edit, blank, missing, export dialog, unavailable"
+    },
+    {
+      "id": "IN02 C",
+      "label": "Agent-generated learning and skill archive",
+      "source": "src/app/learning/archive-skill-confirm-dialog.tsx",
+      "route": "Confirm overlay",
+      "availability": "Inherited",
+      "gate": "Owned skill action",
+      "activation": "Replay fixture and dismiss",
+      "prerequisite": "Skills registry and owner",
+      "states": "Confirm, disabled, error, archived"
+    },
+    {
+      "id": "IN03 A",
+      "label": "Profiles / roster overlay",
+      "source": "src/app/profiles/index.tsx",
+      "route": "/profiles",
+      "availability": "Inherited",
+      "gate": "Open on demand",
+      "activation": "Palette Profiles",
+      "prerequisite": "Profile directory and read capability",
+      "states": "Loading, search, empty, selected, unavailable"
+    },
+    {
+      "id": "IN04 C",
+      "label": "Create, rename, delete profile dialogs",
+      "source": "src/app/profiles",
+      "route": "/profiles",
+      "availability": "Inherited",
+      "gate": "Action and owner/host support",
+      "activation": "Inspect with disposable rows",
+      "prerequisite": "Profile write capability",
+      "states": "Duplicate name, busy, confirm, refused"
+    },
+    {
+      "id": "IN05 C",
+      "label": "Profile launch menu and color",
+      "source": "src/app/profiles/index.tsx",
+      "route": "/profiles and rail",
+      "availability": "Native inherited",
+      "gate": "On profile action",
+      "activation": "Inspect synthetic profile",
+      "prerequisite": "Profile ownership and window capability",
+      "states": "Selected, launched, offline, fresh"
+    },
+    {
+      "id": "IN06 C",
+      "label": "Agent activity overlay",
+      "source": "src/app/agents/index.tsx",
+      "route": "/agents",
+      "availability": "Inherited",
+      "gate": "Page on demand, active session delegates",
+      "activation": "Palette Agent Activity",
+      "prerequisite": "Subagent tree data",
+      "states": "Empty, grouped, elapsed, failure, final"
+    },
+    {
+      "id": "IN07 C",
+      "label": "Bots workspace and Screen",
+      "source": "src/plugins/hermes-bots/plugin.tsx",
+      "route": "Workspace / sidebar",
+      "availability": "Bundled on",
+      "gate": "Valid mode/profile, capability-dependent contents",
+      "activation": "Select Bot Mode or profile Screen in fixture",
+      "prerequisite": "Bundled plugin and connection",
+      "states": "Empty, roster, mentions, tasks, failure"
+    },
+    {
+      "id": "IN08 C",
+      "label": "Shared group rooms and teammate panel",
+      "source": "src/plugins/hermes-bots/canonical-group-capabilities.ts",
+      "route": "Bots / chat",
+      "availability": "Bundled on",
+      "gate": "Negotiated group features",
+      "activation": "Canonical group fixture",
+      "prerequisite": "Compatible group gateway",
+      "states": "Draft, running, approvals, stale capability"
+    },
+    {
+      "id": "IN09 C",
+      "label": "Starmap",
+      "source": "src/app/starmap/index.tsx",
+      "route": "/starmap",
+      "availability": "Inherited",
+      "gate": "On demand, graph needs data",
+      "activation": "Palette Starmap",
+      "prerequisite": "Session graph",
+      "states": "Loading, graph, empty, playback, error"
+    },
+    {
+      "id": "IN10 C",
+      "label": "Scheduled Jobs, schedules and delivery",
+      "source": "src/app/cron/index.tsx",
+      "route": "/cron",
+      "availability": "Inherited",
+      "gate": "Route on demand, Advanced sidebar row",
+      "activation": "Palette Scheduled Jobs",
+      "prerequisite": "Cron-capable gateway",
+      "states": "Empty, list, edit, paused, cadence, delivery"
+    },
+    {
+      "id": "IN11 C",
+      "label": "Job blueprints, run log and stop",
+      "source": "src/app/cron/blueprints.tsx",
+      "route": "/cron",
+      "availability": "Inherited and contributions",
+      "gate": "Blueprint, job or run support",
+      "activation": "Seed no-delivery job fixture",
+      "prerequisite": "Job and plugin capabilities",
+      "states": "Draft, run, missed, catch-up, stop, failed"
+    },
+    {
+      "id": "IN12 C",
+      "label": "Scheduled result inbox",
+      "source": "src/app/inbox/index.tsx",
+      "route": "/inbox",
+      "availability": "Inherited",
+      "gate": "Inbox support",
+      "activation": "Read seeded inbox",
+      "prerequisite": "Inbox capability",
+      "states": "Empty, unread, read, running, error"
+    },
+    {
+      "id": "IN13 C",
+      "label": "Messaging platforms",
+      "source": "src/app/messaging/index.tsx",
+      "route": "/messaging",
+      "availability": "Inherited / server plugins",
+      "gate": "Platform catalog and gateway state",
+      "activation": "Inspect connect cards and mock status",
+      "prerequisite": "Gateway plugin and optional account",
+      "states": "Unconfigured, connected, QR/status, error"
+    },
+    {
+      "id": "IN14 G",
+      "label": "External messaging authorization",
+      "source": "src/app/messaging",
+      "route": "/messaging",
+      "availability": "External",
+      "gate": "Platform-dependent",
+      "activation": "Synthetic authorization only",
+      "prerequisite": "Messaging account and provider",
+      "states": "Sign-in, connected, expired, disconnected"
+    },
+    {
+      "id": "IN15 C",
+      "label": "Webhook list and form",
+      "source": "src/app/webhooks/index.tsx",
+      "route": "/webhooks",
+      "availability": "Inherited",
+      "gate": "Gateway support",
+      "activation": "Read-only seeded fixtures",
+      "prerequisite": "Webhooks REST support",
+      "states": "Disabled, list, edit, loading, error"
+    },
+    {
+      "id": "IN16 C",
+      "label": "Session import",
+      "source": "src/app/session-import",
+      "route": "/session-import",
+      "availability": "Inherited",
+      "gate": "Palette and supported native picker/backend",
+      "activation": "Fixture file and inspect review only",
+      "prerequisite": "Import capability",
+      "states": "Select, parse, confirm, progress, fail"
+    },
+    {
+      "id": "IN17 A",
+      "label": "Command Center",
+      "source": "src/app/command-center/index.tsx",
+      "route": "/command-center",
+      "availability": "Inherited",
+      "gate": "On demand",
+      "activation": "Ctrl+.",
+      "prerequisite": "Gateway for populated data",
+      "states": "Sessions, system, usage, empty, failure"
+    },
+    {
+      "id": "IN18 C",
+      "label": "Command Center maintenance",
+      "source": "src/app/command-center/maintenance.tsx",
+      "route": "/command-center",
+      "availability": "Inherited",
+      "gate": "Maintenance permission and connection",
+      "activation": "Capture fixture confirmations only",
+      "prerequisite": "Correct gateway owner",
+      "states": "Busy, dry-run/confirmation, error"
+    },
+    {
+      "id": "IN19 C",
+      "label": "Installed Skills and details",
+      "source": "src/app/capabilities/skills/skills-tab.tsx",
+      "route": "/capabilities?tab=skills",
+      "availability": "Inherited",
+      "gate": "Skill scope and gateway",
+      "activation": "Seed synthetic skill rows",
+      "prerequisite": "Installed or catalog capability",
+      "states": "Empty, listed, installed, detail, provenance"
+    },
+    {
+      "id": "IN20 C",
+      "label": "Skills catalog and install/update",
+      "source": "src/app/capabilities/catalog/catalog-browser.tsx",
+      "route": "/capabilities?tab=skills",
+      "availability": "Inherited catalog",
+      "gate": "Catalog metadata",
+      "activation": "Render local fixture results",
+      "prerequisite": "Catalog support and opt-in network for real",
+      "states": "Filter, detail, discover, unavailable"
+    },
+    {
+      "id": "IN21 C",
+      "label": "Desktop and agent plugin inventory",
+      "source": "src/app/capabilities/plugins/plugins-tab.tsx",
+      "route": "/capabilities?tab=plugins",
+      "availability": "Inherited",
+      "gate": "Scoped backend and discovered desktop plugins",
+      "activation": "View seeded inventory",
+      "prerequisite": "Discovery state",
+      "states": "Loaded, disabled, error, restart notice"
+    },
+    {
+      "id": "IN22 C",
+      "label": "Plugin settings, install and permissions",
+      "source": "src/app/settings/plugin-settings.tsx",
+      "route": "/settings?tab=plugins",
+      "availability": "Contribution",
+      "gate": "Registered pages; install consent separate",
+      "activation": "Use existing trusted fixtures",
+      "prerequisite": "Loaded plugin and grants",
+      "states": "No pages, settings, deny, consent, failed"
+    },
+    {
+      "id": "IN23 B",
+      "label": "Kanban route, tasks and badge",
+      "source": "src/plugins/kanban/plugin.tsx",
+      "route": "/kanban",
+      "availability": "Bundled off",
+      "gate": "Plugin enabled, backend support for data",
+      "activation": "Toggle only bundled plugin in fixture",
+      "prerequisite": "Board capability",
+      "states": "Missing capability, board, task detail, error"
+    },
+    {
+      "id": "IN24 B",
+      "label": "Radio controls",
+      "source": "src/plugins/radio/plugin.js",
+      "route": "Status bar",
+      "availability": "Bundled off",
+      "gate": "Plugin enabled and status bar present",
+      "activation": "Fixture bar only",
+      "prerequisite": "Radio streams for real playback",
+      "states": "Idle, playing, mute, unavailable"
+    },
+    {
+      "id": "IN25 E",
+      "label": "Hello runtime example",
+      "source": "src/plugins/hello-runtime/plugin.runtime.js",
+      "route": "Settings / contributed surface",
+      "availability": "Development fixture",
+      "gate": "Loader glob excludes fixture filename",
+      "activation": "Use existing loader test",
+      "prerequisite": "Disposable plugin directory",
+      "states": "Loaded, disabled, failed"
+    },
+    {
+      "id": "IN26 C",
+      "label": "Local MCP server editor and logs",
+      "source": "src/app/capabilities/mcp/mcp-editor.tsx",
+      "route": "/capabilities?tab=connectors",
+      "availability": "Inherited",
+      "gate": "MCP capable and selected owner",
+      "activation": "Mock editor and status",
+      "prerequisite": "Local or scoped MCP gateway",
+      "states": "Empty, connected, failed, logs"
+    },
+    {
+      "id": "IN27 G",
+      "label": "Hosted connectors and account links",
+      "source": "src/app/capabilities/connectors/hosted-dialog.tsx",
+      "route": "/capabilities?tab=connectors",
+      "availability": "External",
+      "gate": "Host/account availability",
+      "activation": "Render synthetic account fixture",
+      "prerequisite": "Hosted connector account",
+      "states": "Sign-in, consent, connection, revoke"
+    },
+    {
+      "id": "IN28 C",
+      "label": "Toolsets, tools and execution options",
+      "source": "src/app/capabilities/toolsets/toolsets-tab.tsx",
+      "route": "/capabilities?tab=toolsets",
+      "availability": "Inherited",
+      "gate": "Scoped tool registry",
+      "activation": "Read fixture configuration",
+      "prerequisite": "Toolset gateway capability",
+      "states": "Loading, available, disabled, unavailable"
+    },
+    {
+      "id": "IN29 C",
+      "label": "Browser and computer-use setup",
+      "source": "src/app/settings/browser-real-profile-panel.tsx",
+      "route": "Settings",
+      "availability": "Inherited",
+      "gate": "Config and platform",
+      "activation": "Read mock settings, no live browser profile",
+      "prerequisite": "Supported tool backend and consent",
+      "states": "Provisioning, progress, unavailable"
+    },
+    {
+      "id": "IN30 D",
+      "label": "Screen capture permission",
+      "source": "src/app/settings/screenshot-settings.tsx",
+      "route": "Settings → Shortcuts",
+      "availability": "Native inherited",
+      "gate": "Feature and OS permission",
+      "activation": "Observe status in disposable host",
+      "prerequisite": "OS capture permission",
+      "states": "Unavailable, disabled, permission, captured"
+    },
+    {
+      "id": "IN31 D",
+      "label": "Microphone input and voice",
+      "source": "src/app/settings/voice-provider-fields.tsx",
+      "route": "Settings → Voice",
+      "availability": "Inherited and OS",
+      "gate": "Configured input and permission",
+      "activation": "Show settings and mock state",
+      "prerequisite": "Microphone, STT and provider depending on mode",
+      "states": "Idle, denied, recording, error"
+    },
+    {
+      "id": "IN32 C",
+      "label": "Image generation output",
+      "source": "src/components/assistant-ui/thread",
+      "route": "/:id",
+      "availability": "Tool/provider integration",
+      "gate": "Tool event or media result",
+      "activation": "Replay synthetic image result",
+      "prerequisite": "Configured provider and tool for live use",
+      "states": "Awaiting, generated, unavailable"
+    },
+    {
+      "id": "ST01 A",
+      "label": "Settings navigation and field search",
+      "source": "src/app/settings/index.tsx",
+      "route": "/settings",
+      "availability": "Inherited",
+      "gate": "Model page on first open",
+      "activation": "Ctrl+comma, then search",
+      "prerequisite": "Full shell",
+      "states": "Groups, search, deep-link highlight, fallback"
+    },
+    {
+      "id": "ST02 A",
+      "label": "Model → Main",
+      "source": "src/app/settings/config-subpages.ts",
+      "route": "tab=config:model&page=main",
+      "availability": "Inherited",
+      "gate": "Selected first",
+      "activation": "Settings Models",
+      "prerequisite": "Config read",
+      "states": "Model, provider, reasoning, context"
+    },
+    {
+      "id": "ST03 C",
+      "label": "Model → Fallbacks",
+      "source": "src/app/settings/fallback-models-field.tsx",
+      "route": "tab=config:model&page=fallbacks",
+      "availability": "Inherited",
+      "gate": "Listed",
+      "activation": "Open Fallbacks",
+      "prerequisite": "Provider model catalogs for choices",
+      "states": "Empty, ordered, invalid, duplicate"
+    },
+    {
+      "id": "ST04 C",
+      "label": "Model → Auxiliary",
+      "source": "src/app/settings/config-subpages.ts",
+      "route": "tab=config:model&page=auxiliary",
+      "availability": "Inherited",
+      "gate": "Listed",
+      "activation": "Open Auxiliary",
+      "prerequisite": "Gateway config and provider options",
+      "states": "Inherit, override, missing model"
+    },
+    {
+      "id": "ST05 C",
+      "label": "Model → Delegation",
+      "source": "src/app/settings/delegation-model-provider-field.tsx",
+      "route": "tab=config:model&page=delegation",
+      "availability": "Inherited",
+      "gate": "Listed",
+      "activation": "Open Delegation",
+      "prerequisite": "Eligible model catalog and config",
+      "states": "Inherit, explicit, unavailable"
+    },
+    {
+      "id": "ST06 C",
+      "label": "Model → Mixture of Agents",
+      "source": "src/app/settings/config-subpages.ts",
+      "route": "tab=config:model&page=moa",
+      "availability": "Inherited",
+      "gate": "Listed",
+      "activation": "Open MoA, inspect values",
+      "prerequisite": "Provider/model support for execution",
+      "states": "Disabled, configured, error"
+    },
+    {
+      "id": "ST07 A",
+      "label": "Chat → Behavior and Attachments",
+      "source": "src/app/settings/config-subpages.ts",
+      "route": "tab=config:chat",
+      "availability": "Inherited",
+      "gate": "Behavior first",
+      "activation": "Open Chat, switch subpage",
+      "prerequisite": "Profile/config for server-backed fields",
+      "states": "Behavior, image input policy"
+    },
+    {
+      "id": "ST08 B",
+      "label": "Appearance → General",
+      "source": "src/app/settings/appearance-settings.tsx",
+      "route": "tab=config:appearance&page=general",
+      "availability": "Inherited",
+      "gate": "General first",
+      "activation": "Choose Appearance → General",
+      "prerequisite": "Native support for some rows",
+      "states": "Language, splash, tips, model pricing, resume"
+    },
+    {
+      "id": "ST09 B",
+      "label": "Appearance → Theme",
+      "source": "src/app/settings/appearance-settings.tsx",
+      "route": "tab=config:appearance&page=theme",
+      "availability": "Inherited",
+      "gate": "System/theme preference",
+      "activation": "Dark and Light with synthetic data",
+      "prerequisite": "UI preference",
+      "states": "Light, dark, system, custom/import"
+    },
+    {
+      "id": "ST10 B",
+      "label": "Appearance → Typography",
+      "source": "src/app/settings/chat-font-setting.tsx",
+      "route": "tab=config:appearance&page=typography",
+      "availability": "Inherited",
+      "gate": "App defaults",
+      "activation": "Inspect chat/UI/terminal font controls",
+      "prerequisite": "Available fonts",
+      "states": "Preset, custom, fallback/preview"
+    },
+    {
+      "id": "ST11 B",
+      "label": "Appearance → Window layout",
+      "source": "src/app/settings/appearance-settings.tsx",
+      "route": "tab=config:appearance&page=window-layout",
+      "availability": "Inherited",
+      "gate": "Per-mode layout",
+      "activation": "Open Window layout",
+      "prerequisite": "Native host for material options",
+      "states": "Interface mode, placement, tabs, status and rail, window material"
+    },
+    {
+      "id": "ST12 B",
+      "label": "Appearance → Chat display",
+      "source": "src/app/settings/appearance-settings.tsx",
+      "route": "tab=config:appearance&page=chat-display",
+      "availability": "Inherited",
+      "gate": "Product view",
+      "activation": "Select technical and expand reasoning in fixture",
+      "prerequisite": "Tool/reasoning events for content",
+      "states": "Product, technical, inline diffs, collapsed reasoning"
+    },
+    {
+      "id": "ST13 B",
+      "label": "Appearance → Pet",
+      "source": "src/app/settings/pet-settings.tsx",
+      "route": "tab=config:appearance&page=pet",
+      "availability": "Inherited",
+      "gate": "Preference and pet selection",
+      "activation": "Open page or palette",
+      "prerequisite": "Assets, optional generation inputs",
+      "states": "None, chosen, preview, error"
+    },
+    {
+      "id": "ST14 A",
+      "label": "Workspace → Projects, Shell, Files",
+      "source": "src/app/settings/config-subpages.ts",
+      "route": "tab=config:workspace",
+      "availability": "Inherited",
+      "gate": "Projects first",
+      "activation": "Select three pages",
+      "prerequisite": "Project, shell or file capability for live actions",
+      "states": "Folder, shell backend, excludes"
+    },
+    {
+      "id": "ST15 A",
+      "label": "Safety → Approvals, Privacy, Checkpoints",
+      "source": "src/app/settings/config-subpages.ts",
+      "route": "tab=config:safety",
+      "availability": "Inherited",
+      "gate": "Approvals first",
+      "activation": "Read all three in fixture",
+      "prerequisite": "Config read",
+      "states": "Policy, redaction/privacy, checkpoints"
+    },
+    {
+      "id": "ST16 C",
+      "label": "Browser → Profile and Network",
+      "source": "src/app/settings/config-subpages.ts",
+      "route": "tab=config:browser",
+      "availability": "Inherited",
+      "gate": "Profile first",
+      "activation": "Read and record disabled controls",
+      "prerequisite": "Browser configuration and host support",
+      "states": "Profile off, network/approval settings, unavailable"
+    },
+    {
+      "id": "ST17 A",
+      "label": "Memory → Persistent and Context",
+      "source": "src/app/settings/config-subpages.ts",
+      "route": "tab=config:memory",
+      "availability": "Inherited",
+      "gate": "Persistent first",
+      "activation": "Inspect settings with synthetic profile",
+      "prerequisite": "Config metadata",
+      "states": "Memory limits, provider, compression, context"
+    },
+    {
+      "id": "ST18 A",
+      "label": "Voice → Conversation, Transcription and Speech",
+      "source": "src/app/settings/config-subpages.ts",
+      "route": "tab=config:voice",
+      "availability": "Inherited",
+      "gate": "Conversation first",
+      "activation": "Browse fields without granting mic",
+      "prerequisite": "Provider/config availability",
+      "states": "Voice behavior, STT models, TTS voices"
+    },
+    {
+      "id": "ST19 A",
+      "label": "Advanced → Desktop, Runtime, Tools, Terminal, Output",
+      "source": "src/app/settings/config-subpages.ts",
+      "route": "tab=config:advanced",
+      "availability": "Inherited",
+      "gate": "Desktop first",
+      "activation": "Step through five pages",
+      "prerequisite": "Config schema and native capabilities",
+      "states": "Updates/HUD/quick entry, budgets, tool enforcement, backend, output"
+    },
+    {
+      "id": "ST20 G",
+      "label": "Providers → Accounts",
+      "source": "src/app/settings/providers-settings.tsx",
+      "route": "tab=providers&pview=accounts",
+      "availability": "Inherited / external",
+      "gate": "Accounts first",
+      "activation": "Use signed-out state or fake account",
+      "prerequisite": "External account for real OAuth",
+      "states": "Signed out, connecting, signed in, expired"
+    },
+    {
+      "id": "ST21 G",
+      "label": "Providers → API Keys",
+      "source": "src/app/settings/providers-settings.tsx",
+      "route": "tab=providers&pview=keys",
+      "availability": "Inherited / external",
+      "gate": "Listed",
+      "activation": "View empty fixture",
+      "prerequisite": "Real key only for actual provider",
+      "states": "Missing, redacted, verify/error"
+    },
+    {
+      "id": "ST22 C",
+      "label": "Providers → Custom endpoints",
+      "source": "src/app/settings/providers-settings.tsx",
+      "route": "tab=providers&pview=custom-endpoints",
+      "availability": "Inherited",
+      "gate": "Listed",
+      "activation": "Enrolled loopback provider only",
+      "prerequisite": "Compatible schema",
+      "states": "Empty, add, invalid, configured"
+    },
+    {
+      "id": "ST23 C",
+      "label": "Providers → Local models",
+      "source": "src/app/settings/local-models-settings.tsx",
+      "route": "tab=providers&pview=local",
+      "availability": "Native inherited",
+      "gate": "Flag true on Win/mac, Linux x64 or arm64",
+      "activation": "Open Local models when available",
+      "prerequisite": "Platform flag, hardware/runtime for execution",
+      "states": "Unsupported, missing, download, load, ready"
+    },
+    {
+      "id": "ST24 C",
+      "label": "Gateways → Connection",
+      "source": "src/app/settings/gateway-settings.tsx",
+      "route": "tab=gateway&page=connection",
+      "availability": "Native inherited",
+      "gate": "Listed on native host",
+      "activation": "Inspect fixture connections",
+      "prerequisite": "Native host and connection kind",
+      "states": "Local, saved remote, unavailable, reauth"
+    },
+    {
+      "id": "ST25 C",
+      "label": "Gateways → Devices",
+      "source": "src/app/settings/gateway-settings.tsx",
+      "route": "tab=gateway&page=devices",
+      "availability": "Native inherited",
+      "gate": "Native-only subpage",
+      "activation": "Seed device rows",
+      "prerequisite": "Pairing/scoped access",
+      "states": "Empty, paired, pending, revoke confirm"
+    },
+    {
+      "id": "ST26 C",
+      "label": "Gateways → Managed Updates",
+      "source": "src/app/settings/managed-updates-section.tsx",
+      "route": "tab=gateway&page=managed-updates",
+      "availability": "Native inherited",
+      "gate": "Host / connection eligibility",
+      "activation": "Read mock update availability",
+      "prerequisite": "Compatible gateway",
+      "states": "Current, behind, pending, failed"
+    },
+    {
+      "id": "ST27 C",
+      "label": "OS-secret storage toggle",
+      "source": "src/app/settings/keychain-encryption-setting.tsx",
+      "route": "tab=gateway",
+      "availability": "Native inherited",
+      "gate": "Hidden if unsupported",
+      "activation": "Inspect synthetic support result only",
+      "prerequisite": "OS keychain support",
+      "states": "Off, on, busy, declined, error"
+    },
+    {
+      "id": "ST28 C",
+      "label": "Web access settings",
+      "source": "src/app/settings/web-access-settings.tsx",
+      "route": "tab=web-access",
+      "availability": "Native inherited",
+      "gate": "Current local connection eligible",
+      "activation": "Capture without enabling",
+      "prerequisite": "Native local Webapp host",
+      "states": "Off, risk/confirmation, running, error"
+    },
+    {
+      "id": "ST29 A",
+      "label": "Keyboard → Shortcuts, HUD Gesture, Screen Capture",
+      "source": "src/app/settings/other-subpages.ts",
+      "route": "tab=keybinds",
+      "availability": "Inherited",
+      "gate": "Shortcuts first",
+      "activation": "Browse actions without rebinding OS",
+      "prerequisite": "Native host / permission for certain controls",
+      "states": "Defaults, conflicts, modifier support, gating"
+    },
+    {
+      "id": "ST30 C",
+      "label": "Keys → Tools and Settings",
+      "source": "src/app/settings/keys-settings.tsx",
+      "route": "tab=keys",
+      "availability": "Inherited",
+      "gate": "Tools first",
+      "activation": "Inspect empty fixture",
+      "prerequisite": "Scope and backend key manifest",
+      "states": "Redacted, missing, edit, confirm"
+    },
+    {
+      "id": "ST31 C",
+      "label": "Vault → Credentials and Sources",
+      "source": "src/app/settings/vault-settings.tsx",
+      "route": "tab=vault",
+      "availability": "Inherited",
+      "gate": "Credentials first",
+      "activation": "View fake records only",
+      "prerequisite": "Vault access and owner",
+      "states": "Empty, locked, unlocked, errors, sources"
+    },
+    {
+      "id": "ST32 B",
+      "label": "Notifications → Alerts and Sounds",
+      "source": "src/app/settings/notifications-settings.tsx",
+      "route": "tab=notifications",
+      "availability": "Inherited",
+      "gate": "Alerts first",
+      "activation": "Observe, no native permission grant",
+      "prerequisite": "Host/OS audio and notification support",
+      "states": "Enabled, muted, app-focused, sound picker"
+    },
+    {
+      "id": "ST33 G",
+      "label": "Billing → Overview and Plans",
+      "source": "src/app/settings/billing/index.tsx",
+      "route": "tab=billing",
+      "availability": "External",
+      "gate": "Overview, Plans conditional",
+      "activation": "Use offline billing fixture",
+      "prerequisite": "Nous plan/account for real",
+      "states": "Signed-out, loading, free, active, credit, error"
+    },
+    {
+      "id": "ST34 A",
+      "label": "Sessions → Archived and Default Directory",
+      "source": "src/app/settings/sessions-settings.tsx",
+      "route": "tab=sessions",
+      "availability": "Inherited",
+      "gate": "Archived first",
+      "activation": "View synthetic archives and directory",
+      "prerequisite": "Native picker for location",
+      "states": "Empty, search, archived, restore, unset"
+    },
+    {
+      "id": "ST35 C",
+      "label": "Backup and Restore",
+      "source": "src/app/settings/backup-settings.tsx",
+      "route": "tab=backup",
+      "availability": "Inherited",
+      "gate": "Page on demand",
+      "activation": "Use mock metadata, no import/reset on actual install",
+      "prerequisite": "Scoped backup backend",
+      "states": "Empty, local archive, progress, confirmation"
+    },
+    {
+      "id": "ST36 A",
+      "label": "About and version details",
+      "source": "src/app/settings/about-settings.tsx",
+      "route": "tab=about",
+      "availability": "Inherited",
+      "gate": "Page on demand",
+      "activation": "Inspect app and runtime version labels",
+      "prerequisite": "Packaged version and gateway for both",
+      "states": "App only, app/runtime, channel/commit"
+    },
+    {
+      "id": "ST37 C",
+      "label": "About → Updates and Uninstall",
+      "source": "src/app/settings/uninstall-section.tsx",
+      "route": "tab=about",
+      "availability": "Native inherited",
+      "gate": "Package/OS support",
+      "activation": "Read controls or fixture only",
+      "prerequisite": "Appropriate package, OS and channel",
+      "states": "Missing, staged, manual, confirm, failure"
+    },
+    {
+      "id": "ST38 C",
+      "label": "Advanced per-profile config and import/reset",
+      "source": "src/app/settings/config-settings.tsx",
+      "route": "/settings",
+      "availability": "Inherited",
+      "gate": "Config owner and writable connection",
+      "activation": "Inspect fixture only",
+      "prerequisite": "Config schema and permission",
+      "states": "Dirty, saved, revert, confirm, invalid"
+    },
+    {
+      "id": "LC01 A",
+      "label": "Welcome and first-run assembly",
+      "source": "src/components/onboarding/first-run/assembly.ts",
+      "route": "First run",
+      "availability": "Inherited",
+      "gate": "First-run eligibility",
+      "activation": "Existing no-provider fixture",
+      "prerequisite": "Fresh isolated installation",
+      "states": "Step, skip, progress, layout restore"
+    },
+    {
+      "id": "LC02 C",
+      "label": "Local install and dependency progress",
+      "source": "src/components/desktop-install-overlay.tsx",
+      "route": "Boot",
+      "availability": "Native inherited",
+      "gate": "Missing local runtime",
+      "activation": "Fake boot fixture",
+      "prerequisite": "Native local install capability",
+      "states": "Missing, downloading, install, retry, failed"
+    },
+    {
+      "id": "LC03 C",
+      "label": "Provider onboarding / ready",
+      "source": "src/components/onboarding/providers.tsx",
+      "route": "First run",
+      "availability": "Inherited",
+      "gate": "Configured provider missing or setup open",
+      "activation": "No-provider fixture, mock inference",
+      "prerequisite": "Scoped provider capability",
+      "states": "Account picker, key form, validation, ready"
+    },
+    {
+      "id": "LC04 C",
+      "label": "Remote / cloud connection setup",
+      "source": "src/components/remote-setup",
+      "route": "Boot / settings",
+      "availability": "Inherited and external",
+      "gate": "Selected remote target",
+      "activation": "Use fake loopback routes",
+      "prerequisite": "Matching gateway; external account only for cloud",
+      "states": "Connect, stale, reauth, error"
+    },
+    {
+      "id": "LC05 C",
+      "label": "Gateway connect, offline and reconnect",
+      "source": "src/components/gateway-connecting-overlay.tsx",
+      "route": "Boot / shell",
+      "availability": "Inherited",
+      "gate": "Connection state",
+      "activation": "Use mock disconnect fixture",
+      "prerequisite": "Scoped gateway",
+      "states": "Connecting, retry, offline, settled"
+    },
+    {
+      "id": "LC06 C",
+      "label": "Pet generation and overlay",
+      "source": "src/app/pet-generate/pet-generate-overlay.tsx",
+      "route": "Floating / overlay",
+      "availability": "Inherited",
+      "gate": "Pet support and generation requested",
+      "activation": "Synthetic generation states",
+      "prerequisite": "Generation provider for real output",
+      "states": "Editor, progress, preview, failure"
+    },
+    {
+      "id": "LC07 C",
+      "label": "Free-tier presence and gateway banners",
+      "source": "src/components/free-tier",
+      "route": "Boot / shell",
+      "availability": "Inherited / account",
+      "gate": "Free-tier onboarding or connection state",
+      "activation": "Fake signed-out state",
+      "prerequisite": "Matching account and platform state",
+      "states": "Signed out, setup progress, connected"
+    },
+    {
+      "id": "LC08 C",
+      "label": "Boot failure and reauth",
+      "source": "src/components/boot-failure-overlay.tsx",
+      "route": "Boot",
+      "availability": "Inherited",
+      "gate": "Classified failure or auth",
+      "activation": "Synthetic error fixture",
+      "prerequisite": "Failing boot or session",
+      "states": "Modal, copied diagnostics, dismiss, retry"
+    },
+    {
+      "id": "LC09 C",
+      "label": "Updates and failure / version mismatch",
+      "source": "src/app/updates-overlay.tsx",
+      "route": "Overlay",
+      "availability": "Native inherited",
+      "gate": "Channel / updater state",
+      "activation": "Fixture only",
+      "prerequisite": "Package updater and feed",
+      "states": "Available, progress, restart, hold, failure"
+    },
+    {
+      "id": "LC10 C",
+      "label": "Shutdown with active work",
+      "source": "electron/main.ts",
+      "route": "Native quit",
+      "availability": "Native inherited",
+      "gate": "Live work / shutdown owner",
+      "activation": "Existing lifecycle tests",
+      "prerequisite": "Managed gateway/session",
+      "states": "Prompt or wait, shutdown, crash recovery"
+    },
+    {
+      "id": "LC11 A",
+      "label": "Windows native window chrome",
+      "source": "electron/main.ts",
+      "route": "Shell",
+      "availability": "Windows inherited",
+      "gate": "Windows build and window type",
+      "activation": "Inspect actual window on Windows",
+      "prerequisite": "Native Electron",
+      "states": "Minimize, maximize, titlebar inset"
+    },
+    {
+      "id": "LC12 A",
+      "label": "macOS traffic lights and native menus",
+      "source": "electron/main.ts",
+      "route": "Shell",
+      "availability": "macOS inherited",
+      "gate": "macOS native host",
+      "activation": "Existing source/fixture only",
+      "prerequisite": "Darwin",
+      "states": "Window state, titlebar, menu, quit"
+    },
+    {
+      "id": "LC13 C",
+      "label": "Linux Wayland, WSLg and X11 layout",
+      "source": "electron/entry.ts",
+      "route": "Startup",
+      "availability": "Linux inherited",
+      "gate": "On host/display capability and config",
+      "activation": "Examine admitted Ozone fixture",
+      "prerequisite": "Valid compositor/window manager",
+      "states": "Wayland, X11, WSLg, refusal"
+    },
+    {
+      "id": "LC14 D",
+      "label": "Native capture and window enumeration",
+      "source": "electron/command-screenshot.ts",
+      "route": "System",
+      "availability": "Native and platform",
+      "gate": "OS/global shortcut permission support",
+      "activation": "Synthetic capture fixtures",
+      "prerequisite": "OS permissions for real",
+      "states": "Request, unavailable, stopped"
+    },
+    {
+      "id": "LC15 B",
+      "label": "External link failure and diagnostic dialogs",
+      "source": "src/components/external-open-failed-dialog.tsx",
+      "route": "Overlay",
+      "availability": "Inherited",
+      "gate": "Explicit action/error",
+      "activation": "Inject synthetic failure",
+      "prerequisite": "Native external opener for real",
+      "states": "Copy, dismiss, open failure"
+    },
+    {
+      "id": "LC16 E",
+      "label": "DEV credits and billing states",
+      "source": "src/app/settings/billing/dev-fixtures.ts",
+      "route": "Settings and toast",
+      "availability": "Development fixture",
+      "gate": "Development build fixture",
+      "activation": "Simulated billing adapter",
+      "prerequisite": "In-memory fixture",
+      "states": "Free, signed out, paid, disputed, credit error"
+    },
+    {
+      "id": "LC17 E",
+      "label": "Fake boot sequence",
+      "source": "package.json",
+      "route": "Boot",
+      "availability": "Development fixture",
+      "gate": "dev:fake-boot script",
+      "activation": "Disposable build and clean environment",
+      "prerequisite": "DEV Electron harness",
+      "states": "Progress, early ready, controlled failure"
+    },
+    {
+      "id": "LC18 E",
+      "label": "Native preview and find harnesses",
+      "source": "electron/find-in-page-native-fixture",
+      "route": "Fixture",
+      "availability": "Development fixture",
+      "gate": "Explicit npm script",
+      "activation": "Known synthetic URL / SVG",
+      "prerequisite": "Sandbox-capable Electron runner",
+      "states": "Find count, preview activity, restore"
+    },
+    {
+      "id": "LC19 E",
+      "label": "Paint profiling and short-session reproduction",
+      "source": "src/app/chat/perf-probe.tsx",
+      "route": "Development",
+      "availability": "Development fixture",
+      "gate": "Test harness only",
+      "activation": "Read targeted tests",
+      "prerequisite": "Isolated development entry",
+      "states": "Performance benchmark, synthetic transcript"
+    },
+    {
+      "id": "LC20 F",
+      "label": "Stock full shell through the owned Windows probe",
+      "source": "electron/elnox-windows-window.ts",
+      "route": "Owned app",
+      "availability": "Unsupported as packaged milestone",
+      "gate": "Probe window only",
+      "activation": "Review inherited source and separate fixtures",
+      "prerequisite": "Windows canonical adapter",
+      "states": "Probe, no full workspace"
+    },
+    {
+      "id": "LC21 F",
+      "label": "Browser Desktop / Dashboard native parity",
+      "source": "src/lib/host-capabilities.ts",
+      "route": "Other products",
+      "availability": "Separate host",
+      "gate": "Capability mismatch by design",
+      "activation": "Check only as historical/reference",
+      "prerequisite": "Host-dependent capabilities",
+      "states": "Browser or TUI alternatives"
+    }
+  ],
+  "states": [
+    {
+      "id": "V01",
+      "label": "Owned Linux startup",
+      "variants": [
+        "admission",
+        "connecting",
+        "ready",
+        "foreign refusal",
+        "second launch refused"
+      ]
+    },
+    {
+      "id": "V02",
+      "label": "Owned Fenko",
+      "variants": [
+        "empty",
+        "first reply",
+        "streaming",
+        "restored",
+        "contextual follow-up",
+        "disconnected",
+        "cancelled"
+      ]
+    },
+    {
+      "id": "V03",
+      "label": "Windows owned startup",
+      "variants": [
+        "sandboxed probe",
+        "contention",
+        "launcher death",
+        "clean reopen"
+      ]
+    },
+    {
+      "id": "V04",
+      "label": "Primary workspace",
+      "variants": [
+        "initial full shell",
+        "secondary window",
+        "browser pop-out",
+        "native HUD"
+      ]
+    },
+    {
+      "id": "V05",
+      "label": "Simple and Advanced",
+      "variants": [
+        "fresh Advanced",
+        "fresh Simple",
+        "temporary reveal",
+        "restore on switch",
+        "retain separate layout"
+      ]
+    },
+    {
+      "id": "V06",
+      "label": "Sidebar, tabs and pane tree",
+      "variants": [
+        "expanded",
+        "collapsed",
+        "side swapped",
+        "floating",
+        "narrow drawers",
+        "tab overflow",
+        "edit"
+      ]
+    },
+    {
+      "id": "V07",
+      "label": "Status and profile rail",
+      "variants": [
+        "default visible",
+        "Simple hidden",
+        "free-tier exception",
+        "multiple-profile exception",
+        "busy/unread"
+      ]
+    },
+    {
+      "id": "V08",
+      "label": "Palette and Find",
+      "variants": [
+        "closed",
+        "grouped results",
+        "no match",
+        "deep-link highlight",
+        "find match",
+        "find no match"
+      ]
+    },
+    {
+      "id": "V09",
+      "label": "Context menu",
+      "variants": [
+        "disabled item",
+        "nested submenu",
+        "selection",
+        "Escape",
+        "focus return"
+      ]
+    },
+    {
+      "id": "V10",
+      "label": "Empty, restored and long conversation",
+      "variants": [
+        "first empty",
+        "saved active",
+        "archived",
+        "large history",
+        "scrolled away",
+        "unread completion"
+      ]
+    },
+    {
+      "id": "V11",
+      "label": "Active text turn",
+      "variants": [
+        "waiting",
+        "streaming",
+        "complete",
+        "interrupted",
+        "retry",
+        "stop",
+        "queued",
+        "paused",
+        "steer",
+        "regenerate"
+      ]
+    },
+    {
+      "id": "V12",
+      "label": "Rich reply",
+      "variants": [
+        "prose",
+        "formatted table",
+        "code overflow",
+        "math",
+        "Mermaid render",
+        "unsafe or invalid fence fallback",
+        "copied"
+      ]
+    },
+    {
+      "id": "V13",
+      "label": "Attachments",
+      "variants": [
+        "empty picker",
+        "multiple selections",
+        "pending image",
+        "resolved thumbnail",
+        "bad format",
+        "file missing",
+        "reopened image"
+      ]
+    },
+    {
+      "id": "V14",
+      "label": "Thinking",
+      "variants": [
+        "waiting",
+        "live text",
+        "collapsed duration",
+        "expanded",
+        "multiple phases",
+        "historical reasoning"
+      ]
+    },
+    {
+      "id": "V15",
+      "label": "Tool activity",
+      "variants": [
+        "pending",
+        "running",
+        "completed",
+        "failed",
+        "cancelled",
+        "grouped",
+        "expanded payload",
+        "redacted",
+        "truncated"
+      ]
+    },
+    {
+      "id": "V16",
+      "label": "Changed files",
+      "variants": [
+        "plain summary",
+        "inline diff",
+        "code hidden",
+        "Review pane",
+        "no Git state"
+      ]
+    },
+    {
+      "id": "V17",
+      "label": "Clarification",
+      "variants": [
+        "single choice",
+        "multi-choice",
+        "text",
+        "Skip",
+        "partial lock",
+        "expired",
+        "resumed"
+      ]
+    },
+    {
+      "id": "V18",
+      "label": "Approval and protected input",
+      "variants": [
+        "allow/deny options",
+        "expired",
+        "dismissed",
+        "masked secret input",
+        "unlock",
+        "login save",
+        "code request"
+      ]
+    },
+    {
+      "id": "V19",
+      "label": "Delegation",
+      "variants": [
+        "queued",
+        "running",
+        "thinking",
+        "nested tools",
+        "completed",
+        "stopped",
+        "failed",
+        "interrupted"
+      ]
+    },
+    {
+      "id": "V20",
+      "label": "Background work",
+      "variants": [
+        "live dot",
+        "completion while away",
+        "unread",
+        "persisted completion",
+        "silent process"
+      ]
+    },
+    {
+      "id": "V21",
+      "label": "Model and effort",
+      "variants": [
+        "loading",
+        "searchable",
+        "hidden model",
+        "invalid selection",
+        "compatible effort",
+        "unavailable quota"
+      ]
+    },
+    {
+      "id": "V22",
+      "label": "Usage and context",
+      "variants": [
+        "no telemetry",
+        "populated",
+        "prompt cache",
+        "limit warning",
+        "compressed lineage"
+      ]
+    },
+    {
+      "id": "V23",
+      "label": "Files and preview",
+      "variants": [
+        "no project",
+        "loading",
+        "folder tree",
+        "file selected",
+        "missing",
+        "restricted",
+        "file popped out"
+      ]
+    },
+    {
+      "id": "V24",
+      "label": "Terminal",
+      "variants": [
+        "closed",
+        "initial",
+        "multiple",
+        "live output",
+        "PTY failure",
+        "exit",
+        "revived"
+      ]
+    },
+    {
+      "id": "V25",
+      "label": "Review",
+      "variants": [
+        "no repo",
+        "clean",
+        "unstaged change",
+        "staged change",
+        "diff selected",
+        "failure"
+      ]
+    },
+    {
+      "id": "V26",
+      "label": "Preview browser",
+      "variants": [
+        "empty address",
+        "local page",
+        "back/fwd",
+        "loading",
+        "webview error",
+        "popup",
+        "annotation"
+      ]
+    },
+    {
+      "id": "V27",
+      "label": "Profiles",
+      "variants": [
+        "loading",
+        "empty",
+        "several",
+        "main selected",
+        "named user",
+        "menu",
+        "create/rename validation",
+        "deletion confirmation"
+      ]
+    },
+    {
+      "id": "V28",
+      "label": "Bots and Group Chat",
+      "variants": [
+        "empty bot area",
+        "team roster",
+        "Screen unavailable",
+        "mixed gateways",
+        "active conversation",
+        "owner failure"
+      ]
+    },
+    {
+      "id": "V29",
+      "label": "Starmap",
+      "variants": [
+        "loading",
+        "empty graph",
+        "graph",
+        "playback",
+        "share dialog",
+        "error"
+      ]
+    },
+    {
+      "id": "V30",
+      "label": "Artifacts and embeds",
+      "variants": [
+        "empty list",
+        "populated list",
+        "file preview",
+        "version switch",
+        "unavailable renderer",
+        "error"
+      ]
+    },
+    {
+      "id": "V31",
+      "label": "Skills and plugins",
+      "variants": [
+        "no results",
+        "catalog empty",
+        "installed",
+        "bundled disabled",
+        "version update",
+        "error",
+        "settings contribution"
+      ]
+    },
+    {
+      "id": "V32",
+      "label": "MCP and connectors",
+      "variants": [
+        "no server",
+        "local configured",
+        "blocked",
+        "failed probe",
+        "log detail",
+        "hosted signed-out",
+        "account mock"
+      ]
+    },
+    {
+      "id": "V33",
+      "label": "Toolsets",
+      "variants": [
+        "empty",
+        "loaded",
+        "enabled",
+        "disabled",
+        "per-profile",
+        "incompatible"
+      ]
+    },
+    {
+      "id": "V34",
+      "label": "Scheduled Jobs and Inbox",
+      "variants": [
+        "empty jobs",
+        "draft schedule",
+        "paused",
+        "next run",
+        "run success",
+        "failed",
+        "queued cancellation",
+        "unread result"
+      ]
+    },
+    {
+      "id": "V35",
+      "label": "Messaging and webhooks",
+      "variants": [
+        "empty",
+        "configured in fixture",
+        "restart required",
+        "refused",
+        "expired account",
+        "inactive listener"
+      ]
+    },
+    {
+      "id": "V36",
+      "label": "Command Center and import",
+      "variants": [
+        "empty",
+        "usage populated",
+        "selected session",
+        "maintenance confirmation",
+        "import progress",
+        "parse failure"
+      ]
+    },
+    {
+      "id": "V37",
+      "label": "Settings chrome",
+      "variants": [
+        "default Model",
+        "Appearance subsections",
+        "field search",
+        "legacy deep link",
+        "scoped profile",
+        "hidden native page"
+      ]
+    },
+    {
+      "id": "V38",
+      "label": "Appearance settings",
+      "variants": [
+        "theme choices",
+        "scale",
+        "font preview",
+        "material gate",
+        "file toggle",
+        "tool preferences",
+        "pet preview"
+      ]
+    },
+    {
+      "id": "V39",
+      "label": "Provider settings",
+      "variants": [
+        "unconfigured",
+        "catalog loaded",
+        "mock endpoint",
+        "redacted key",
+        "local runtime missing",
+        "unsupported model/hardware"
+      ]
+    },
+    {
+      "id": "V40",
+      "label": "Gateway and backups",
+      "variants": [
+        "local",
+        "remote disconnected",
+        "paired/unpaired",
+        "unsupported keychain",
+        "managed update",
+        "restore confirmation"
+      ]
+    },
+    {
+      "id": "V41",
+      "label": "Billing and account",
+      "variants": [
+        "signed-out",
+        "loading",
+        "free",
+        "paid",
+        "plans available",
+        "payment error"
+      ]
+    },
+    {
+      "id": "V42",
+      "label": "Voice and capture",
+      "variants": [
+        "permission absent",
+        "denied",
+        "device missing",
+        "microphone active",
+        "transcription error",
+        "capture support"
+      ]
+    },
+    {
+      "id": "V43",
+      "label": "Keyboard and accessibility",
+      "variants": [
+        "default bindings",
+        "collision",
+        "disabled",
+        "keyboard focus",
+        "reduced motion",
+        "large font"
+      ]
+    },
+    {
+      "id": "V44",
+      "label": "First launch",
+      "variants": [
+        "welcome",
+        "local missing",
+        "known boot progress",
+        "no provider",
+        "skip",
+        "ready"
+      ]
+    },
+    {
+      "id": "V45",
+      "label": "Auth and connection recovery",
+      "variants": [
+        "offline",
+        "connecting",
+        "auth expired",
+        "retrying",
+        "reconnect",
+        "exhausted"
+      ]
+    },
+    {
+      "id": "V46",
+      "label": "Update and shutdown",
+      "variants": [
+        "available",
+        "preparing",
+        "restart",
+        "error",
+        "version skew",
+        "close during work",
+        "clean release"
+      ]
+    },
+    {
+      "id": "V47",
+      "label": "Tray, native windows and OS integration",
+      "variants": [
+        "Windows chrome",
+        "macOS controls",
+        "Linux chrome",
+        "tray",
+        "global shortcut unavailable",
+        "file picker"
+      ]
+    },
+    {
+      "id": "V48",
+      "label": "Inherited vs owned renderer",
+      "variants": [
+        "full inherited shell",
+        "owned Linux Fenko",
+        "owned Windows probe",
+        "macOS startup gated"
+      ]
+    },
+    {
+      "id": "V49",
+      "label": "Draft and history editing",
+      "variants": [
+        "unsent restored",
+        "Undo",
+        "branch draft",
+        "rewind confirmation",
+        "refreshed transcript"
+      ]
+    },
+    {
+      "id": "V50",
+      "label": "Native notice bars and window closing",
+      "variants": [
+        "no notices",
+        "transient notice",
+        "acceptance required",
+        "work active on close",
+        "close declined"
+      ]
+    },
+    {
+      "id": "V51",
+      "label": "Local preview control",
+      "variants": [
+        "console open",
+        "read-only browsing",
+        "profile consent",
+        "vault locked",
+        "plugin request denied"
+      ]
+    },
+    {
+      "id": "V52",
+      "label": "Pet and presence",
+      "variants": [
+        "no pet",
+        "local preview",
+        "generation pending",
+        "generation failure",
+        "keep-awake indicator"
+      ]
+    }
+  ]
+}
