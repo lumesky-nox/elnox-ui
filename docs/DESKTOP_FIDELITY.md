@@ -12,17 +12,17 @@ The typed Studio adapter answers selected preload, REST, catalog and gateway req
 | --- | --- | --- |
 | Main shell | Title bar, sidebar, session and bot tabs, navigation, composer and status chrome | Sidebar and app chrome are driven by the original renderer. Platform control changes browser platform glyphs and layout in a fresh frame. |
 | Skills | Capability tabs, search, category filters, catalog cards and installed rows | Three synthetic skills and local catalog rows. Remote install, updates and cloud account operations are outside the fixture. |
-| Plugins | Original catalog and bundled plugin components | Synthetic catalog rows and bundled contributions. Third-party modules and their lifecycle operations lack fixture coverage. |
+| Plugins | Original catalog and bundled plugin components | Synthetic catalog and installed-plugin rows, and bundled contributions. Third-party modules and their lifecycle operations lack fixture coverage. |
 | Connectors | Managed account availability and local connectors page | Disconnected account and empty local servers. OS and managed connector actions require separate fixtures. |
 | Tools | Toolset list, availability and developer-mode controls | Synthetic Files and Web rows. Tool execution remains unavailable. |
-| Settings | Original title bar action, overlay, Settings navigation, Memory and Context panels | Configuration fixture and local display preferences. Provider login, real config writes and native settings actions remain outside the fixture. |
+| Settings | Original title bar action, overlay, Settings navigation, Memory and Context panels | The Memory and Context views render their schema-backed controls with synthetic values. The Showcase opens exact Settings subsections, including Appearance → Theme. Provider login, real config writes and native settings actions remain outside the fixture. |
 | Profiles | Original Profiles overlay and persona editor | Three synthetic profiles and read-only sample SOUL content. Durable profile operations remain outside the fixture. |
 | Chat | Original transcript, composer and turns | An in-memory fixture conversation accepts typed prompts and emits JSON-RPC start, delta and complete events. Conversation History seeds an example. |
 | Scheduled jobs | Job rail, details and run history | One paused fixture job with an empty history. Scheduling and triggering remain unavailable. |
 | Agents | Original subagent activity overlay | Empty state. Live subagent graphs and delegated turn replays need additional fixture data. |
 | Other fixed routes | The app router mounts original components | Messaging, Inbox, Artifacts, Webhooks, Command Center, Starmap and Session Import have varying data requirements. Independent interaction tests are pending. |
 
-The Showcase retains the full audit inventory. The route links are entry points to inspect inherited UI. Exact state reproduction beyond the verified fixtures above remains pending. Native updater, connector login, device access, window chrome and other Electron-only states require separate verification. Streaming can be triggered by sending a fixture prompt. Disconnection, approval and connection-error presets remain available in the earlier prototype and still need replay fixtures in the inherited renderer.
+The Showcase retains the full audit inventory. Feature links retain the available route and Settings subsection. State families with a direct fixture show individual preview buttons and a count. The saved-conversation entry opens the inherited transcript with its seeded messages. Exact state reproduction beyond the verified fixtures above remains pending. Native updater, connector login, device access, window chrome and other Electron-only states require separate verification. Streaming can be triggered by sending a fixture prompt. Disconnection, approval and connection-error presets remain available in the earlier prototype and still need replay fixtures in the inherited renderer.
 
 ## Browser comparison
 
@@ -37,4 +37,4 @@ The screenshot referenced in the brief was optional and unavailable. The standal
 
 ## Verification
 
-The pinned build, Studio TypeScript/Vite build, 5 Node tests and 8 Chromium tests passed. The browser regression suite verified original navigation and rendered-page links, a saved icon-only navigation control that retains its accessible name and action, a real Settings overlay, and an inherited chat turn handled by the fixture gateway. Tests use a scratch design store.
+The pinned build, Studio TypeScript/Vite build, 5 Node tests and 9 Chromium tests passed. The browser regression suite verified original navigation and rendered-page links, a saved icon-only navigation control that retains its accessible name and action, a real Skills details dialog and Settings overlay, an audited Settings deep link, a restored fixture transcript, and an inherited chat turn handled by the fixture gateway. Tests use a scratch design store.

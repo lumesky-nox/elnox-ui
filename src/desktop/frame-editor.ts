@@ -5,7 +5,7 @@ import type { CanvasLayer, FrameState } from '../studio/protocol.ts'
 import { notifySessionsChanged } from 'studio:live-sync'
 import { setFixtureScene } from './fixture-api'
 import { readFrame, sendFrame, setFrame } from './frame-state'
-import { desktopRoute, routePath, tabDestination } from './routes'
+import { desktopRoute, routePath, settingsNavDestination, tabDestination } from './routes'
 
 const layerSelector = '[data-studio-layer]'
 const staticLayers = [
@@ -62,6 +62,9 @@ function scan(route: string): CanvasLayer[] {
     if (seen.has(id)) continue
     seen.add(id)
     let destination = editorControl(id)?.route ?? (node.closest('[data-tour="page-tabs"]') ? tabDestination(route, name) : undefined)
+    if (!destination && node.closest('[data-tour="overlay-nav"]')) {
+      destination = settingsNavDestination(route, node.getAttribute('data-tour'))
+    }
     if (!destination) {
       if (name === 'Open settings') destination = '/settings'
       if (name.startsWith('Manage profiles')) destination = '/profiles'

@@ -2,6 +2,7 @@ import { BROWSER_BRIDGE_STUBS } from 'studio:browser-stubs'
 import { $pendingModeApply } from 'studio:theme-request'
 import { installFrameEditor } from './frame-editor'
 import { catalogEntries, demoMessages, demoSession, fixtureRest, fixtureRpc } from './fixture-api'
+import type { FixtureRpcParams } from './fixture-api'
 
 const platform = new URLSearchParams(location.search).get('studio-platform')
 const platformLabels = { windows: 'Win32', macos: 'MacIntel', linux: 'Linux x86_64' }
@@ -55,7 +56,7 @@ class FixtureSocket extends EventTarget {
   }
   send(raw: string) {
     if (this.readyState !== FixtureSocket.OPEN) return
-    const request = JSON.parse(raw) as { id?: unknown; method?: string; params?: { session_id?: string; text?: string } }
+    const request = JSON.parse(raw) as { id?: unknown; method?: string; params?: FixtureRpcParams }
     if (request.id === undefined || typeof request.method !== 'string') return
     if (request.method === 'prompt.submit' && request.params?.session_id === demoSession.id && typeof request.params.text === 'string') {
       this.deliver({ id: request.id, result: { ok: true, status: 'accepted' } })
@@ -68,7 +69,7 @@ class FixtureSocket extends EventTarget {
       this.deliver({ id: request.id, result: { ok: true } })
       return
     }
-    const result = fixtureRpc(request.method)
+    const result = fixtureRpc(request.method, request.params)
     this.deliver(result === undefined
       ? { id: request.id, error: { code: -32601, message: 'Studio fixture does not provide this method.' } }
       : { id: request.id, result })
@@ -121,6 +122,7 @@ Object.assign(window, {
     getGatewayWsUrlFor: async () => connection().wsUrl,
     getConnectionConfig: async () => config,
     getWindowState: async () => windowState,
+    getRemoteDisplayReason: async () => null,
     getBootProgress: async () => ({ phase: 'ready', progress: 100, running: false, error: null, message: 'Studio fixture', timestamp: Date.now() }),
     getBootstrapState: async () => ({ active: false, bundled: false, completedAt: 1, error: null, log: [], manifest: null, stages: {} }),
     api: async (request: Parameters<typeof fixtureRest>[0]) => structuredClone(fixtureRest(request)),

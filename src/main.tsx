@@ -10,6 +10,7 @@ import type { Design, History, IconChoice, LayerEdit, VisualLayer } from './desi
 import { baseline, canvasLayers, editorControl, fixtureOptions, navById, navSource, settingsNavigation } from './registry.ts'
 import type { Scene } from './registry.ts'
 import type { CanvasLayer, FrameEvent, FrameState, Mode } from './studio/protocol.ts'
+import { availableStates } from './desktop/showcase'
 import { desktopRoute, routePath, showcaseDestination } from './desktop/routes'
 import { Inspector, layerName } from './studio/inspector.tsx'
 import { Library } from './studio/library.tsx'
@@ -353,7 +354,8 @@ function Studio() {
     </div>
   }
 
-  const title = routes.find(entry => entry.path === routePath(route))?.label ?? 'Chat'
+  const currentPage = routes.find(entry => entry.path === routePath(route))
+  const title = currentPage?.label ?? 'Chat'
   const originLink = `https://github.com/lumesky-nox/elnox-lab/blob/${baseline}/${navSource}`
   return <div className="studio-shell">
     <header className="studio-toolbar">
@@ -376,7 +378,7 @@ function Studio() {
     </header>
     <div className="studio-workspace">
       <aside className="left-panel">
-        <label className="page-selector"><span>Page</span><select aria-label="Page" value={routePath(route)} onChange={event => navigate(event.target.value)}>
+        <label className="page-selector"><span>Page</span><select aria-label="Page" value={currentPage?.path ?? '/'} onChange={event => navigate(event.target.value)}>
           {routes.map(row => <option key={row.id} value={row.path}>{row.label}</option>)}</select></label>
         <div className="panel-tabs" role="tablist" aria-label="Left panel">
           {(['layers','assets','showcase'] as const).map(panel => <button role="tab" key={panel} aria-selected={left === panel} onClick={() => setPanel(panel)}>
@@ -438,10 +440,18 @@ function Studio() {
                 <p>{row.states}</p><code>{row.source}</code>{destination && !['Electron only', 'External account', 'Unsupported'].includes(availability) &&
                   <button onClick={() => openForEditing(destination)}>{prototype ? 'Open fixture route' : 'Open Page for Editing'}</button>}</details>
             })}
-            <div className="panel-heading">State inventory <span>321</span></div>
-            {audit.states.filter(row => !search || `${row.label} ${row.variants.join(' ')}`.toLowerCase().includes(search.toLowerCase())).map(row => <details className="catalog-item" key={row.id}>
-              <summary>{row.label}<small>{prototype && fixtures.has(row.id) ? 'Prototype only' : 'See coverage ledger'}</small></summary>
-              <p>{row.variants.join(' · ')}</p></details>)}
+            <div className="panel-heading">State inventory <span>{audit.states.reduce((total, row) => total + row.variants.length, 0)}</span></div>
+            {audit.states.filter(row => !search || `${row.label} ${row.variants.join(' ')}`.toLowerCase().includes(search.toLowerCase())).map(row => {
+              const ready = prototype ? [] : availableStates(row.id, row.variants)
+              return <details className="catalog-item" key={row.id}>
+                <summary>{row.label}<small>{ready.length ? `${ready.length} of ${row.variants.length} previewable` : prototype && fixtures.has(row.id) ? 'Prototype only' : 'No direct preview'}</small></summary>
+                <p>{row.variants.join(' · ')}</p>
+                {ready.map(({ state, route, scene }) => <button key={state} onClick={() => {
+                  if (scene) setScene(scene)
+                  openForEditing(route)
+                }}>{state}</button>)}
+              </details>
+            })}
           </section>}
         </div>
       </aside>

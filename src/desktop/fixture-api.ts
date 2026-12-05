@@ -1,3 +1,5 @@
+import { demoSessionRoute } from './routes'
+
 export interface DesktopRequest {
   path: string
   method?: string
@@ -8,12 +10,27 @@ export interface DesktopRequest {
 
 const epoch = 1_780_228_800
 const model = { provider: 'custom', default: 'studio-model', base_url: '' }
-let config: Record<string, unknown> = {
+const defaultConfig = {
   model, agent: { max_turns: 90 }, display: { show_reasoning: true, language: 'en' },
   terminal: { cwd: '/studio/project', backend: 'local' }, onboarding: { run: false },
-  approvals: { mode: 'manual' }, memory: { memory_enabled: true, user_profile_enabled: true },
-  compression: { enabled: true }
+  approvals: { mode: 'manual' },
+  memory: { memory_enabled: true, user_profile_enabled: true, memory_char_limit: 2200, user_char_limit: 1400, provider: '' },
+  context: { engine: 'default' },
+  compression: { enabled: true, threshold: 0.85, target_ratio: 0.25, protect_last_n: 20 }
 }
+let config: Record<string, unknown> = structuredClone(defaultConfig)
+const fields = {
+  'memory.memory_enabled': { type: 'boolean' },
+  'memory.user_profile_enabled': { type: 'boolean' },
+  'memory.memory_char_limit': { type: 'number' },
+  'memory.user_char_limit': { type: 'number' },
+  'memory.provider': { type: 'select', options: [''] },
+  'context.engine': { type: 'select', options: ['default'] },
+  'compression.enabled': { type: 'boolean' },
+  'compression.threshold': { type: 'number' },
+  'compression.target_ratio': { type: 'number' },
+  'compression.protect_last_n': { type: 'number' }
+} as const
 export let fixtureScene = 'empty'
 export const setFixtureScene = (value: string) => { fixtureScene = value }
 const profiles = [
@@ -28,7 +45,7 @@ const skills = [
 ]
 const plugins = [
   { name: 'kanban', id: 'kanban', description: 'Collaborative task board for agent work.', version: '1.0.0', source: 'bundled', kind: 'standalone', enabled: false, installed: true, status: 'disabled' },
-  { name: 'studio-review', id: 'studio-review', description: 'Sample review workflow integration.', version: '1.0.0', source: 'bundled', kind: 'standalone', enabled: true, installed: true, status: 'active' }
+  { name: 'studio-review', id: 'studio-review', description: 'Sample review workflow integration.', version: '1.0.0', source: 'user', key: 'studio-review', kind: 'standalone', enabled: true, installed: true, status: 'enabled' }
 ]
 const toolsets = [
   { name: 'file', label: 'Files', description: 'Read and edit workspace files.', enabled: true, available: true, tools: ['read_file', 'write_file'] },
@@ -41,7 +58,7 @@ const jobs = [
     last_run_at: null, last_status: null, last_error: null, created_at: '2026-06-01T09:00:00Z' }
 ]
 export const demoSession = {
-  id: 'studio-design-review', title: 'Design review', source: 'desktop', profile: 'default',
+  id: demoSessionRoute.slice(1), title: 'Design review', source: 'desktop', profile: 'default',
   started_at: epoch, updated_at: epoch + 120, last_active: epoch + 120, message_count: 2,
   preview: 'Review the Desktop layout.', model: 'studio-model', cwd: '/studio/project', ended_at: null
 }
@@ -60,8 +77,12 @@ export function fixtureRest(request: DesktopRequest): unknown {
   const path = url.pathname
   const method = (request.method ?? 'GET').toUpperCase()
   if (method !== 'GET') {
-    if (path === '/api/config' && ['PUT','PATCH','POST'].includes(method) && request.body && typeof request.body === 'object') {
-      config = { ...config, ...request.body }; return { ok: true, config }
+    if (path === '/api/config' && method === 'PUT' && request.body && typeof request.body === 'object' && 'config' in request.body) {
+      const incoming = request.body.config
+      if (incoming && typeof incoming === 'object' && !Array.isArray(incoming)) {
+        config = { ...config, ...incoming }
+        return { ok: true }
+      }
     }
     if (path === '/api/skills/toggle' && request.body && typeof request.body === 'object' && 'name' in request.body && 'enabled' in request.body) {
       const skill = skills.find(row => row.name === (request.body as { name: string }).name)
@@ -76,8 +97,9 @@ export function fixtureRest(request: DesktopRequest): unknown {
     model: model.default, provider: model.provider, configured: true, hermes_home: '/studio/default',
     cwd: '/studio/project', config_path: '/studio/default/config.yaml', tools: [], platforms: {}
   }
-  if (path === '/api/config' || path === '/api/config/defaults') return structuredClone(config)
-  if (path === '/api/config/schema') return {}
+  if (path === '/api/config') return config
+  if (path === '/api/config/defaults') return defaultConfig
+  if (path === '/api/config/schema') return { fields }
   if (path === '/api/profiles/sessions/sidebar') {
     const sessions = fixtureScene === 'empty' ? [] : [demoSession]
     const blank = { sessions: [], total: 0, has_more: false }
@@ -99,7 +121,10 @@ export function fixtureRest(request: DesktopRequest): unknown {
   if (path.startsWith('/api/cron/jobs/')) return jobs[0]
   if (path === '/api/cron/blueprints') return { blueprints: [] }
   if (path === '/api/cron/delivery-targets') return { targets: [] }
-  if (path === '/api/sessions') return { sessions: fixtureScene === 'empty' ? [] : [demoSession], total: fixtureScene === 'empty' ? 0 : 1, has_more: false }
+  if (path === '/api/sessions' || path === '/api/profiles/sessions') {
+    const sessions = fixtureScene === 'empty' || url.searchParams.get('source') === 'cron' ? [] : [demoSession]
+    return { sessions, total: sessions.length, has_more: false, offset: 0 }
+  }
   if (/^\/api\/sessions\/[^/]+(?:\/messages|\/transcript)?$/.test(path)) return { session: demoSession, messages: demoMessages, total: 2, has_more: false }
   if (path.startsWith('/api/sessions/') || path === '/api/inbox') return { sessions: [], items: [], count: 0, total: 0 }
   if (path === '/api/env') return {}
@@ -116,7 +141,9 @@ export function fixtureRest(request: DesktopRequest): unknown {
   throw new Error(`Studio has no fixture for ${path}`)
 }
 
-export function fixtureRpc(method: string): unknown {
+export type FixtureRpcParams = { action?: string; session_id?: string; text?: string }
+
+export function fixtureRpc(method: string, params?: FixtureRpcParams): unknown {
   if (method === 'session.create' || method === 'session.resume' || method === 'session.activate' || method === 'session.attach') {
     return { session_id: demoSession.id, stored_session_id: demoSession.id, info: { ...demoSession, provider: model.provider, running: false, desktop_contract: 8 }, messages: demoMessages }
   }
@@ -136,8 +163,10 @@ export function fixtureRpc(method: string): unknown {
   if (method === 'session.list') return { sessions: [demoSession] }
   if (method === 'config.get') return { config }
   if (method === 'skills.list') return { skills }
-  if (/^(model|models)\./.test(method)) return { provider: model.provider, model: model.default, models: [model.default] }
-  if (/^(plugin|plugins)\./.test(method)) return { plugins }
-  if (/^(connector|connectors)\./.test(method)) return { connectors: [], entries: [], accounts: [], available: false }
+  if (method === 'plugins.manage' && params?.action === 'list') return { plugins }
+  if (method === 'connectors.list' || method === 'connectors.catalog') return { connectors: [], available: false }
+  if (method === 'connectors.accounts') return { accounts: [] }
+  if (method === 'mcp.servers.list') return { servers: [] }
+  if (method === 'mcp.servers.status') return { servers: [], checked_at: epoch }
   return undefined
 }

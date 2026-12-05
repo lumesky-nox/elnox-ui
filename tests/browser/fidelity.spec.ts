@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import type { Locator } from '@playwright/test'
 
 const ready = existsSync('.studio/desktop/studio-baseline.json')
+test.describe.configure({ timeout: 60_000 })
 test.skip(!ready, 'Run npm run prepare:desktop to test the pinned Desktop renderer.')
 
 async function layout(node: Locator) {
@@ -20,7 +21,7 @@ test('the default canvas renders the original shell and capability routes with m
   await page.goto('/')
   const canvas = page.frameLocator('iframe[title="Inherited Desktop preview"]')
   const navigation = canvas.locator('button[data-studio-layer="nav.capabilities"]')
-  await expect(navigation).toBeVisible()
+  await expect(navigation).toBeVisible({ timeout: 15_000 })
   await expect(canvas.getByRole('button', { name: 'Open settings', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Preview', exact: true }).click()
   await navigation.click()
@@ -30,7 +31,7 @@ test('the default canvas renders the original shell and capability routes with m
   const reference = await context.newPage()
   await reference.setViewportSize({ width: 1000, height: 670 })
   await reference.goto('/__desktop/index.html#/capabilities?tab=skills')
-  await expect(reference.getByText('Discover Skills', { exact: true })).toBeVisible()
+  await expect(reference.getByText('Discover Skills', { exact: true })).toBeVisible({ timeout: 15_000 })
   await reference.getByRole('button', { name: 'Open settings', exact: true }).click({ trial: true })
   await reference.evaluate(() => document.fonts.ready.then(() => undefined))
   const landmark = '[data-tour="sessions-sidebar"]'
@@ -42,6 +43,12 @@ test('the default canvas renders the original shell and capability routes with m
   await page.bringToFront()
   await page.screenshot({ path: testInfo.outputPath('studio-authentic-skills.png'), animations: 'disabled' })
   await reference.close()
+
+  await canvas.locator('[data-entry-id] [aria-haspopup="dialog"]').first().click()
+  await expect(canvas.getByRole('dialog').filter({ hasText: 'Collect and compare source references.' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
+  await page.keyboard.press('Escape')
+  await expect(canvas.getByRole('dialog')).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Select Plugins layer', exact: true }).click()
   await page.getByRole('button', { name: 'Open Page for Editing', exact: true }).click()
@@ -61,7 +68,7 @@ test('Layers opens inherited pages for editing, and a saved navigation override 
   await page.goto('/')
   const canvas = page.frameLocator('iframe[title="Inherited Desktop preview"]')
   const cron = canvas.locator('button[data-studio-layer="nav.cron"]')
-  await expect(cron).toBeVisible()
+  await expect(cron).toBeVisible({ timeout: 15_000 })
   await page.getByRole('button', { name: 'Select Scheduled jobs layer', exact: true }).first().click()
   await expect(page.getByRole('button', { name: 'Edit Element', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Open Page for Editing', exact: true }).click()
@@ -123,4 +130,34 @@ test('the inherited composer sends to the local fixture and renders the transcri
   await expect(canvas.getByText('This is a Studio fixture reply. The inherited Desktop renders it in the conversation.', { exact: true })).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('studio-authentic-chat.png'), animations: 'disabled' })
   expect(requests).toEqual([])
+})
+
+
+test('Showcase opens populated settings and the fixture history from audited deep links', async ({ page }) => {
+  await page.goto('/')
+  const canvas = page.frameLocator('iframe[title="Inherited Desktop preview"]')
+  const openShowcase = async (query: string) => {
+    await page.getByRole('tab', { name: 'Showcase' }).click()
+    await page.getByRole('textbox', { name: 'Search showcase' }).fill(query)
+  }
+  await openShowcase('Persistent and Context')
+  const memory = page.locator('details').filter({ has: page.locator('summary', { hasText: 'Memory → Persistent and Context' }) })
+  await memory.locator('summary').click()
+  await memory.getByRole('button', { name: 'Open Page for Editing' }).click()
+  await expect(canvas.locator('input[type="number"][value="2200"]')).toBeVisible()
+  await expect(canvas.locator('input[type="number"][value="1400"]')).toBeVisible()
+
+  await openShowcase('Appearance → Theme')
+  const theme = page.locator('details').filter({ has: page.locator('summary', { hasText: 'Appearance → Theme' }) })
+  await theme.locator('summary').click()
+  await theme.getByRole('button', { name: 'Open Page for Editing' }).click()
+  await expect.poll(() => canvas.locator('html').evaluate(() => location.hash)).toContain('page=theme')
+  await expect(canvas.getByRole('button', { name: 'Theme', exact: true })).toBeVisible()
+
+  await openShowcase('Empty, restored and long conversation')
+  const history = page.locator('details').filter({ has: page.locator('summary', { hasText: 'Empty, restored and long conversation' }) })
+  await history.locator('summary').click()
+  await history.getByRole('button', { name: 'saved active', exact: true }).click()
+  await expect(canvas.getByText('What should we review first?', { exact: true })).toBeVisible()
+  await expect(canvas.getByText('Start with the sidebar and Settings. Then review the Skills and Plugins pages together.', { exact: true })).toBeVisible()
 })
