@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 
 test('inherits navigation and keeps its action after replacing its label, resizing and saving', async ({ page }, testInfo) => {
-  await page.goto('/')
+  await page.goto('/?prototype=1')
   const canvas = page.frameLocator('iframe[title="Inherited Desktop preview"]')
   const nav = canvas.getByRole('button', { name: 'Capabilities' })
   await expect(nav).toHaveAttribute('data-slot', 'sidebar-menu-button')
@@ -57,7 +57,7 @@ test('inherits navigation and keeps its action after replacing its label, resizi
 })
 
 test('supports direct dragging, resizing, invalid drops, nested layers and overlay isolation', async ({ page }, testInfo) => {
-  await page.goto('/')
+  await page.goto('/?prototype=1')
   const canvas = page.frameLocator('iframe[title="Inherited Desktop preview"]')
   const nav = canvas.getByRole('button', { name: 'Inbox', exact: true })
   const target = canvas.getByRole('list', { name: 'Desktop navigation' }).getByRole('button').first()
@@ -103,7 +103,7 @@ test('supports direct dragging, resizing, invalid drops, nested layers and overl
 })
 
 test('restores recovery drafts, custom assets, saved alternatives and portable import/export', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/?prototype=1')
   await page.getByRole('button', { name: 'Select Capabilities layer' }).click()
   await page.getByRole('textbox', { name: 'Label text' }).fill('Memory tools')
   await expect(page.getByText(/Unsaved changes/)).toBeVisible()
@@ -137,7 +137,7 @@ test('restores recovery drafts, custom assets, saved alternatives and portable i
 })
 
 test('uses the inherited Settings row for an icon-only Memory action', async ({ page }, testInfo) => {
-  await page.goto('/')
+  await page.goto('/?prototype=1')
   const canvas = page.frameLocator('iframe[title="Inherited Desktop preview"]')
   await page.getByRole('combobox', { name: 'Page', exact: true }).selectOption('/settings')
   const memory = canvas.getByRole('button', { name: 'Memory & Context', exact: true })
@@ -166,7 +166,7 @@ test('uses the inherited Settings row for an icon-only Memory action', async ({ 
 
 
 test('adds, duplicates, groups, moves and removes freeform visual layers', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/?prototype=1')
   const canvas = page.frameLocator('iframe[title="Inherited Desktop preview"]')
   await page.getByRole('combobox', { name: 'Add visual component' }).selectOption('badge')
   const layers = canvas.locator('.visual-layer')

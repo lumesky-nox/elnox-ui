@@ -1,6 +1,6 @@
 # elnox UI Studio
 
-A local browser editor for the inherited elnox Desktop interface. Edit the original Desktop sidebar and Settings navigation while keeping each control's action. Scene data is synthetic. The browser canvas uses an isolated document for the app preview and overlays.
+A local browser editor for the inherited elnox Desktop interface. The canvas runs the pinned Desktop React renderer with local fixture data. Edit the original navigation or select controls in the rendered pages. The Studio toolbar, Layers and Properties stay outside the application frame.
 
 ## Start
 
@@ -10,10 +10,16 @@ Install Node.js 26+, npm and Git. These commands work in PowerShell, macOS Termi
 git clone https://github.com/lumesky-nox/elnox-ui.git
 cd elnox-ui
 npm ci
+git clone --no-checkout https://github.com/lumesky-nox/elnox-lab.git ../elnox-desktop-source
+git -C ../elnox-desktop-source checkout --detach 1527b04536eaa252f440ee302a81bc7f6ce59211
+cd ../elnox-desktop-source
+npx --yes pnpm@12.15.0 install --frozen-lockfile --ignore-scripts --filter hermes...
+cd ../elnox-ui
+npm run prepare:desktop
 npm run dev
 ```
 
-Open **http://127.0.0.1:5173/**. If port 5173 is occupied, run `npm run dev -- --port 5174` and use the address printed by Vite. Keep the development server on loopback. The dev command includes the local persistence API. `npm run build` checks TypeScript and packages the two browser entries. Serving only the static build omits the disk API.
+Open **http://127.0.0.1:5173/**. If port 5173 is occupied, run `npm run dev -- --port 5174` and use the address printed by Vite. If you already have a clean source checkout at the pin, pass it to `npm run prepare:desktop -- /path/to/checkout`. Re-run preparation after editing the fixture or renderer bindings. The compiled renderer is generated under `.studio/desktop`. Keep the development server on loopback. The dev command includes the local persistence API. `npm run build` checks TypeScript and packages the two browser entries. Serving only the static build omits the disk API.
 
 ## Edit and save
 
@@ -23,7 +29,9 @@ Open **http://127.0.0.1:5173/**. If port 5173 is occupied, run `npm run dev -- -
 4. Click **Save** or press **Ctrl+S**. Save As creates a separately named design. Version history saves named checkpoints and restores a saved revision or the original template into the editor.
 5. Refresh and switch to **Preview**. The edited control keeps its accessible name and opens the original route with the simulated backend.
 
-The six Iconify families load from local packages on demand. **Assets** supports favorites, comparison, recent icons and reusable custom SVGs made from small basic shapes. **Showcase** indexes the audited features and state variants, with fixture availability. The page selector lists all 13 audited built-in routes. Route bodies are partial fixtures built around the authentic imported sidebar, Settings navigation, overlay and UI primitives. Native services, credentials, PTYs and real model or tool calls are outside the browser fixture.
+In **Layers**, select a navigation element and use **Edit Element** or **Open Page for Editing**. **Rendered page** lists controls and sections discovered in the current viewport, including visible modal content. For layout or color changes to available CSS-backed controls, use **Properties**. In **Preview**, controls use the Desktop application's navigation, tabs, overlays and composer.
+
+**Assets** includes six local Iconify collections, favorites, comparison, recent icons and reusable custom SVGs. **Showcase** indexes 168 audited feature families and 321 named states. Entries with a supported destination can open the corresponding inherited page. The [coverage ledger](docs/DESKTOP_FIDELITY.md) records which interactions and data states are available. The earlier Studio prototype remains available at `/?prototype=1` with its original fixtures.
 
 Designs and saved revisions live in `.studio/` inside the Studio repository. This directory is ignored by Git. The browser also keeps a recovery draft. Back up a design through **Export → Download design JSON**. Import from the same menu.
 
@@ -45,7 +53,8 @@ The exporter covers shared sidebar ordering, labels, icon substitutions, dimensi
 npm test
 npm run build
 npx playwright install chromium
+npm run prepare:desktop
 npm run test:browser
 ```
 
-The browser suite starts a separate loopback server and scratch design store. Actual browser captures show the [edited Capabilities row](docs/screenshots/studio-preview.png), [icon search](docs/screenshots/studio-icons.png), [icon-only Memory action](docs/screenshots/studio-memory.png), and [Profiles overlay](docs/screenshots/studio-overlay.png). The actual verified flow and outstanding work are in the [handoff](docs/NEXT_SESSION.md). [Source provenance](docs/PROVENANCE.md)
+The test runner starts a separate loopback server and scratch design store. The inherited-renderer suite needs the prepared bundle. [Browser captures and coverage](docs/DESKTOP_FIDELITY.md) · [Handoff](docs/NEXT_SESSION.md) · [Source provenance](docs/PROVENANCE.md)

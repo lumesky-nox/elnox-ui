@@ -56,9 +56,9 @@ export function layerName(design: Design, id: string) {
     ?? canvasLayers.find(layer => layer.id === id)?.label ?? design.visuals.find(layer => layer.id === id)?.label ?? id
 }
 
-export function Inspector({ design, ids, route, local, setLocal, onEdit, onReset, onTokens, onChooseIcon, onPosition }:
+export function Inspector({ design, ids, route, renderedLabel, local, setLocal, onEdit, onReset, onTokens, onChooseIcon, onPosition }:
 {
-  design: Design; ids: string[]; route: string; local: boolean; setLocal: (value: boolean) => void;
+  design: Design; ids: string[]; route: string; renderedLabel?: string; local: boolean; setLocal: (value: boolean) => void;
   onEdit: (update: LayerEdit) => void; onReset: () => void; onTokens: (update: Partial<Design['tokens']>) => void;
   onChooseIcon: () => void; onPosition: (id: string, point: { x: number; y: number }) => void
 }) {
@@ -98,7 +98,7 @@ export function Inspector({ design, ids, route, local, setLocal, onEdit, onReset
       </Section> : !id ? <p className="panel-empty">Select a layer to edit its properties.</p> : <>
         <div className="selection-card">
           <div className="selection-symbol">{nav ? '↗' : '◇'}</div>
-          <div><strong>{ids.length === 1 ? layerName(design, id) : `${ids.length} layers`}</strong><small>{nav ? 'Inherited navigation control' : visual ? 'Visual layer' : 'Canvas layer'}</small></div>
+          <div><strong>{ids.length === 1 ? renderedLabel ?? layerName(design, id) : `${ids.length} layers`}</strong><small>{nav ? 'Inherited navigation control' : visual ? 'Visual layer' : 'Canvas layer'}</small></div>
           <div className="selection-actions">
             <button type="button" aria-label={edit.hidden ? 'Show layer' : 'Hide layer'} title={edit.hidden ? 'Show layer' : 'Hide layer'}
               onClick={() => onEdit({ hidden: !edit.hidden })}>{edit.hidden ? <EyeOff size={14}/> : <Eye size={14}/>}</button>

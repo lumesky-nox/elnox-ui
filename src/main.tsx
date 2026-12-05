@@ -9,7 +9,8 @@ import { designFingerprint, edit, initialDesign, layerFor, parseDesign, reorderN
 import type { Design, History, IconChoice, LayerEdit, VisualLayer } from './design.ts'
 import { baseline, canvasLayers, editorControl, fixtureOptions, navById, navSource, settingsNavigation } from './registry.ts'
 import type { Scene } from './registry.ts'
-import type { FrameEvent, FrameState, Mode } from './studio/protocol.ts'
+import type { CanvasLayer, FrameEvent, FrameState, Mode } from './studio/protocol.ts'
+import { desktopRoute, routePath, showcaseDestination } from './desktop/routes'
 import { Inspector, layerName } from './studio/inspector.tsx'
 import { Library } from './studio/library.tsx'
 import routes from './routes.json'
@@ -19,6 +20,7 @@ import './studio.css'
 
 const sizes = { Narrow: [660, 590], Normal: [1000, 670], Wide: [1380, 760] } as const
 const blank = (value = initialDesign()): History => ({ past: [], value, future: [] })
+const prototype = new URLSearchParams(location.search).get('prototype') === '1'
 const baselineName = 'Original template'
 type Dialog = 'save-as' | 'history' | 'projects' | 'export' | null
 type ProjectSummary = { id: string; name: string; number: number; time: string }
@@ -45,12 +47,12 @@ function saveFile(name: string, value: unknown) {
 }
 const boundedPosition = (value: number) => Math.max(-1600, Math.min(1600, Math.round(value)))
 const fixtures = new Set(['V02', 'V05', 'V11', 'V18', 'V21', 'V27', 'V31', 'V34', 'V37', 'V45'])
-function fixtureStatus(feature: (typeof audit.features)[number]) {
+function fixtureStatus(feature: (typeof audit.features)[number], destination: string | undefined) {
   if (/owned app/i.test(feature.route)) return 'Electron only'
   if (/ G$/.test(feature.id)) return 'External account'
   if (/ F$/.test(feature.id)) return 'Unsupported'
   if (feature.source.includes('elnox-')) return 'Electron only'
-  if (/^\/[^ :?#]+$/.test(feature.route) && routes.some(route => route.path === feature.route)) return 'Partial fixture'
+  if (destination) return prototype ? 'Partial fixture' : 'Inherited route · fixture data'
   if (['SH09 A', 'ST01 A'].includes(feature.id)) return 'Previewable'
   return 'Awaiting fixture'
 }
@@ -75,10 +77,14 @@ function Studio() {
   const [revisionName, setRevisionName] = useState('')
   const [projects, setProjects] = useState<ProjectSummary[]>([])
   const [route, setRoute] = useState('/')
+  const [rendered, setRendered] = useState<{ route: string; layers: CanvasLayer[] }>({ route: '/', layers: [] })
   const [mode, setMode] = useState<Mode>('edit')
   const [size, setSize] = useState<keyof typeof sizes>('Normal')
   const [theme, setTheme] = useState<'light' | 'dark'>('light')
-  const [platform, setPlatform] = useState<FrameState['platform']>('windows')
+  const [platform, setPlatform] = useState<FrameState['platform']>(() => {
+    if (prototype || /win/i.test(navigator.platform)) return 'windows'
+    return /mac/i.test(navigator.platform) ? 'macos' : 'linux'
+  })
   const [scene, setScene] = useState<Scene>('empty')
   const [selected, setSelected] = useState<string[]>(['nav.capabilities'])
   const [left, setLeft] = useState<'layers' | 'assets' | 'showcase'>('layers')
@@ -101,7 +107,8 @@ function Studio() {
     setSelected(current => multi ? current.includes(id) ? current.filter(key => key !== id) : [...current, id] : [id])
   }, [])
   const navigate = useCallback((next: string) => {
-    if (routes.some(item => item.path === next)) setRoute(next)
+    const destination = prototype ? routes.find(item => item.path === routePath(next))?.path : desktopRoute(next)
+    if (destination) setRoute(destination)
   }, [])
   const position = useCallback((id: string, point: { x: number; y: number }) => {
     change(current => {
@@ -195,7 +202,8 @@ function Studio() {
       const data = event.data
       if (data.type === 'ready') publishFrame()
       if (data.type === 'shortcut') handleCommand(data.command)
-      if (data.type === 'route' && mode === 'preview') navigate(data.route)
+      if (data.type === 'layers') setRendered({ route: data.route, layers: data.layers })
+      if ((data.type === 'route' || data.type === 'route-changed') && mode === 'preview') navigate(data.route)
       if (mode !== 'edit') return
       if (data.type === 'select') pick(data.id, data.multi)
       if (data.type === 'notice') notify(data.message, true)
@@ -303,8 +311,18 @@ function Studio() {
     catch (error) { notify((error as Error).message, true) }
   }
 
+  const pageLayers = rendered.route === route ? rendered.layers : []
+  const activeLayer = pageLayers.find(layer => layer.id === selected[0])
+  const pageDestination = editorControl(selected[0]?.replace(/\.(icon|label)$/, '') ?? '')?.route ?? activeLayer?.destination
+  const openForEditing = (next: string) => {
+    navigate(next)
+    setMode('edit')
+    setSelected([])
+    setPanel('layers')
+  }
+
   function treeRow(id: string, depth = 0, nested = false) {
-    const label = layerName(design, id)
+    const label = pageLayers.find(layer => layer.id === id)?.label ?? layerName(design, id)
     const properties = layerFor(design, id, route)
     if (search && !label.toLowerCase().includes(search.toLowerCase()) && !selected.includes(id)) return null
     return <div key={id} className={`tree-row ${selected.includes(id) ? 'selected' : ''}`}
@@ -335,7 +353,7 @@ function Studio() {
     </div>
   }
 
-  const title = routes.find(entry => entry.path === route)?.label ?? 'Chat'
+  const title = routes.find(entry => entry.path === routePath(route))?.label ?? 'Chat'
   const originLink = `https://github.com/lumesky-nox/elnox-lab/blob/${baseline}/${navSource}`
   return <div className="studio-shell">
     <header className="studio-toolbar">
@@ -358,7 +376,7 @@ function Studio() {
     </header>
     <div className="studio-workspace">
       <aside className="left-panel">
-        <label className="page-selector"><span>Page</span><select aria-label="Page" value={route} onChange={event => navigate(event.target.value)}>
+        <label className="page-selector"><span>Page</span><select aria-label="Page" value={routePath(route)} onChange={event => navigate(event.target.value)}>
           {routes.map(row => <option key={row.id} value={row.path}>{row.label}</option>)}</select></label>
         <div className="panel-tabs" role="tablist" aria-label="Left panel">
           {(['layers','assets','showcase'] as const).map(panel => <button role="tab" key={panel} aria-selected={left === panel} onClick={() => setPanel(panel)}>
@@ -376,6 +394,10 @@ function Studio() {
               }}><option value="">Add layer</option>{['text','badge','card','divider','empty','loading','panel'].map(kind => <option key={kind}>{kind}</option>)}</select>
             </div>
             <label className="search-box"><Search size={14}/><input aria-label="Search layers" placeholder="Search layers" value={search} onChange={event => setSearch(event.target.value)}/></label>
+            {!prototype && selected.length === 1 && <div className="selection-tools">
+              <button onClick={() => setMode('edit')}>Edit Element</button>
+              {pageDestination && <button onClick={() => openForEditing(pageDestination)}>Open Page for Editing</button>}
+            </div>}
             <div className="tree-group">
               <div className="tree-group-title"><Layers size={13}/> Application</div>
               <div className="tree-subtitle">Sidebar navigation</div>
@@ -385,9 +407,13 @@ function Studio() {
               {canvasLayers.filter(row => row.id.startsWith('app.')).map(row => treeRow(row.id, 1))}
               <div className="tree-subtitle">Overlays</div>
               {canvasLayers.filter(row => row.id.startsWith('overlay.')).map(row => treeRow(row.id, 1))}
-              {route === '/settings' && <><div className="tree-subtitle">Settings navigation</div>
+              {routePath(route) === '/settings' && <><div className="tree-subtitle">Settings navigation</div>
                 {settingsNavigation.map(item => <div key={item.id}>{treeRow(item.id, 1, true)}
                   {expanded.includes(item.id) && <>{treeRow(`${item.id}.icon`, 2)}{treeRow(`${item.id}.label`, 2)}</>}</div>)}</>}
+              {!prototype && pageLayers.some(layer => layer.id.startsWith('desktop.')) && <>
+                <div className="tree-subtitle">Rendered page</div>
+                {pageLayers.filter(layer => layer.id.startsWith('desktop.')).map(layer => treeRow(layer.id, layer.kind === 'section' ? 1 : 2))}
+              </>}
               {design.visuals.length > 0 && <><div className="tree-subtitle">Visual layers</div>
                 {design.visuals.map(row => treeRow(row.id, row.group ? 2 : 1))}</>}
             </div>
@@ -404,26 +430,30 @@ function Studio() {
             <label className="search-box"><Search size={14}/><input aria-label="Search showcase" placeholder="Search features or states" value={search} onChange={event => setSearch(event.target.value)}/></label>
             <label className="state-choose">Fixture state<select aria-label="Showcase state" value={scene}
               onChange={event => setScene(event.target.value as Scene)}>{Object.entries(fixtureOptions).map(([id, value]) =>
-                <option value={id} key={id}>{value}</option>)}</select></label>
-            {(search ? audit.features.filter(row => `${row.label} ${row.route} ${row.states}`.toLowerCase().includes(search.toLowerCase())) : audit.features).map(row =>
-              <details className="catalog-item" key={row.id}><summary>{row.label}<small>{fixtureStatus(row)}</small></summary>
-                <p>{row.states}</p><code>{row.source}</code>{routes.some(item => item.path === row.route) && <button onClick={() => navigate(row.route)}>Open fixture route</button>}</details>)}
+                <option value={id} key={id} disabled={!prototype && id !== 'empty' && id !== 'populated'}>{value}</option>)}</select></label>
+            {(search ? audit.features.filter(row => `${row.label} ${row.route} ${row.states}`.toLowerCase().includes(search.toLowerCase())) : audit.features).map(row => {
+              const destination = prototype ? routes.find(item => item.path === row.route)?.path : showcaseDestination(row.route, row.label)
+              const availability = fixtureStatus(row, destination)
+              return <details className="catalog-item" key={row.id}><summary>{row.label}<small>{availability}</small></summary>
+                <p>{row.states}</p><code>{row.source}</code>{destination && !['Electron only', 'External account', 'Unsupported'].includes(availability) &&
+                  <button onClick={() => openForEditing(destination)}>{prototype ? 'Open fixture route' : 'Open Page for Editing'}</button>}</details>
+            })}
             <div className="panel-heading">State inventory <span>321</span></div>
             {audit.states.filter(row => !search || `${row.label} ${row.variants.join(' ')}`.toLowerCase().includes(search.toLowerCase())).map(row => <details className="catalog-item" key={row.id}>
-              <summary>{row.label}<small>{fixtures.has(row.id) ? 'Partial fixture' : 'Awaiting fixture'}</small></summary>
+              <summary>{row.label}<small>{prototype && fixtures.has(row.id) ? 'Prototype only' : 'See coverage ledger'}</small></summary>
               <p>{row.variants.join(' · ')}</p></details>)}
           </section>}
         </div>
       </aside>
       <main className="canvas-workspace">
         <div className="canvas-bar">
-          <div className="canvas-title"><Monitor size={15}/><strong>{title}</strong><span>Browser fixture</span></div>
+          <div className="canvas-title"><Monitor size={15}/><strong>{title}</strong><span>{prototype ? 'Prototype fixture' : 'Pinned Desktop · fixture data'}</span></div>
           <div className="canvas-actions">
             <select aria-label="Fixture state" value={scene} onChange={event => setScene(event.target.value as Scene)}>
-              {Object.entries(fixtureOptions).map(([id, value]) => <option value={id} key={id}>{value}</option>)}</select>
+              {Object.entries(fixtureOptions).map(([id, value]) => <option value={id} key={id} disabled={!prototype && id !== 'empty' && id !== 'populated'}>{value}</option>)}</select>
             <select aria-label="Window size" value={size} onChange={event => setSize(event.target.value as keyof typeof sizes)}>
               {Object.keys(sizes).map(preset => <option key={preset}>{preset}</option>)}</select>
-            <select aria-label="Platform preview" value={platform} onChange={event => setPlatform(event.target.value as FrameState['platform'])}>
+            <select aria-label="Platform preview" value={platform} title={prototype ? undefined : 'Switching platforms restarts the disposable preview.'} onChange={event => setPlatform(event.target.value as FrameState['platform'])}>
               <option value="windows">Windows</option><option value="macos">macOS</option><option value="linux">Linux</option></select>
             <IconButton label={theme === 'light' ? 'Dark canvas theme' : 'Light canvas theme'} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>
               {theme === 'light' ? <Moon size={15}/> : <Sun size={15}/>}</IconButton>
@@ -431,7 +461,7 @@ function Studio() {
         </div>
         <div ref={frameArea} className="canvas-area">
           <div className="canvas-frame" style={{ width: width * fit, height: height * fit }}>
-            <iframe title="Inherited Desktop preview" src="./canvas.html" ref={frame} onLoad={publishFrame}
+            <iframe title="Inherited Desktop preview" src={prototype ? './canvas.html' : `/__desktop/index.html?studio-platform=${platform}`} ref={frame} onLoad={publishFrame}
               style={{ width, height, transform: `scale(${fit})` }} />
           </div>
         </div>
@@ -442,7 +472,7 @@ function Studio() {
           <span>{width} × {height} · {Math.round(fit * 100)}%</span>
         </div>
       </main>
-      <Inspector design={design} ids={selected} route={route} local={local} setLocal={setLocal} onEdit={editSelected}
+      <Inspector design={design} ids={selected} route={route} renderedLabel={activeLayer?.label} local={local} setLocal={setLocal} onEdit={editSelected}
         onReset={() => change(current => selected.reduce((result, id) => resetLayer(result, id, local ? route : undefined), current))}
         onTokens={tokens => change(current => ({ ...current, tokens: { ...current.tokens, ...tokens } }))}
         onChooseIcon={() => setPanel('assets')} onPosition={position}/>

@@ -76,7 +76,7 @@ export type VisualLayer = z.infer<typeof visualSchema>
 const ids = new Set(canvasLayers.map(item => item.id as string))
 const layerId = z.string().refine(value => {
   const root = value.replace(/\.(label|icon)$/, '')
-  return Boolean(editorControl(root)) || ids.has(value) || /^visual\.[a-z0-9-]{1,70}$/.test(value)
+  return Boolean(editorControl(root)) || ids.has(value) || /^visual\.[a-z0-9-]{1,70}$/.test(value) || /^desktop\.[a-z0-9-]{1,70}$/.test(value)
 }, 'Unknown layer')
 
 const v1 = z.strictObject({
@@ -93,7 +93,7 @@ const v1 = z.strictObject({
   order: z.array(z.custom<NavId>(value => typeof value === 'string' && navById.has(value)))
     .length(navIds.length).refine(value => new Set(value).size === navIds.length),
   layers: z.record(layerId, layerSchema),
-  pageLayers: z.record(z.string().regex(/^\/[a-z-]*$/), z.record(layerId, layerSchema)),
+  pageLayers: z.record(z.string().regex(/^\/(?:[a-z-]*|studio-[a-z0-9-]+)$/), z.record(layerId, layerSchema)),
   visuals: z.array(visualSchema).max(100).refine(rows => new Set(rows.map(row => row.id)).size === rows.length),
   assets: z.record(identifier, iconChoiceSchema).refine(assets => Object.keys(assets).length <= 100)
 })
@@ -112,7 +112,7 @@ export function parseDesign(value: unknown): Design {
 
 export function layerFor(design: Design, id: string, route: string): LayerEdit {
   const shared = design.layers[id]
-  const local = design.pageLayers[route]?.[id]
+  const local = design.pageLayers[route.split('?')[0]]?.[id]
   return { ...shared, ...local, style: { ...shared?.style, ...local?.style } }
 }
 
@@ -125,17 +125,19 @@ export function reorderNavigation(design: Design, source: string, target: string
 
 export function writeLayer(design: Design, id: string, update: LayerEdit, route?: string): Design {
   if (!layerId.safeParse(id).success) return design
-  const layers = route ? design.pageLayers[route] ?? {} : design.layers
+  const page = route?.split('?')[0]
+  const layers = page ? design.pageLayers[page] ?? {} : design.layers
   const previous = layers[id]
   const next = { ...previous, ...update, ...(update.style ? { style: { ...previous?.style, ...update.style } } : {}) }
   const updated = { ...layers, [id]: next }
-  return route ? { ...design, pageLayers: { ...design.pageLayers, [route]: updated } } : { ...design, layers: updated }
+  return page ? { ...design, pageLayers: { ...design.pageLayers, [page]: updated } } : { ...design, layers: updated }
 }
 
 export function resetLayer(design: Design, id: string, route?: string): Design {
-  const layers = { ...(route ? design.pageLayers[route] : design.layers) }
+  const page = route?.split('?')[0]
+  const layers = { ...(page ? design.pageLayers[page] : design.layers) }
   delete layers[id]
-  return route ? { ...design, pageLayers: { ...design.pageLayers, [route]: layers } } : { ...design, layers }
+  return page ? { ...design, pageLayers: { ...design.pageLayers, [page]: layers } } : { ...design, layers }
 }
 
 export type History = { past: Design[]; value: Design; future: Design[] }

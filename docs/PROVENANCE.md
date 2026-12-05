@@ -14,6 +14,8 @@
 
 The inherited code retains the original Nous Research copyright in [LICENSE](../LICENSE). No native gateway, installation, credentials, Electron main process or application services are included.
 
+`scripts/prepare-desktop.mjs` builds the current canvas directly from the pinned checkout. It runs the original `src/entry.ts` and `src/main.tsx`, resolves the original assets and theme, and instruments the original sidebar and Settings rows during that build. `src/desktop/` supplies Studio bindings and local responses at the renderer's host boundary. The extracted `src/inherited/` files above belong to the earlier prototype and source exporter. The prepared bundle and any local fixture designs are excluded from Git.
+
 ## Icon collections
 
 | Family | Attribution | License |
