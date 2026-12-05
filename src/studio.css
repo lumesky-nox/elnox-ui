@@ -105,8 +105,10 @@ input[type=checkbox] { accent-color: var(--accent); }
 .canvas-status i { width: 6px; height: 6px; background: #78bda1; border-radius: 50%; display: inline-block; margin-right: 4px; }
 .canvas-status i[data-dirty=true] { background: #f0bb68; }
 .canvas-area { min-width: 0; min-height: 0; overflow: hidden; display: grid; place-items: center; background-color: #13161d; background-image: radial-gradient(#69758e3d 1px,transparent 1px); background-size: 17px 17px; }
-.canvas-frame { border-radius: 8px; overflow: hidden; position: relative; background: #fff; box-shadow: 0 0 0 1px #9aabca32, 0 15px 40px #0007; }
-.canvas-frame iframe { display: block; border: none; transform-origin: top left; }
+/* The transformed iframe remains full-size for Desktop's responsive layout.
+   Clip without a scroll container so focus and scrollIntoView cannot offset it. */
+.canvas-frame { border-radius: 8px; overflow: clip; position: relative; background: #fff; box-shadow: 0 0 0 1px #9aabca32, 0 15px 40px #0007; }
+.canvas-frame iframe { display: block; position: absolute; inset: 0 auto auto 0; border: none; transform-origin: top left; }
 .selection-card { display: flex; align-items: center; gap: 8px; padding: 12px 10px 8px; }
 .selection-symbol { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; background: #293858; color: #c7d5ff; flex: none; }
 .selection-card strong,.selection-card small { display: block; }

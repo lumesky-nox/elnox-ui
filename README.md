@@ -29,7 +29,7 @@ Open **http://127.0.0.1:5173/**. If port 5173 is occupied, run `npm run dev -- -
 4. Click **Save** or press **Ctrl+S**. Save As creates a separately named design. Version history saves named checkpoints and restores a saved revision or the original template into the editor.
 5. Refresh and switch to **Preview**. The edited control keeps its accessible name and opens the original route with the simulated backend.
 
-In **Layers**, select a navigation element and use **Edit Element** or **Open Page for Editing**. **Rendered page** lists controls and sections discovered in the current viewport, including visible modal content. For layout or color changes to available CSS-backed controls, use **Properties**. In **Preview**, controls use the Desktop application's navigation, tabs, overlays and composer.
+In **Layers**, select a navigation element and use **Edit Element** or **Open Page for Editing**. **Rendered page** lists controls and sections discovered in the current viewport, including visible modal content. For layout or color changes to available CSS-backed controls, use **Properties**. In **Preview**, click directly in Desktop to navigate, switch tabs, work with overlays and use the composer. The Studio Page selector is optional.
 
 **Assets** includes six local Iconify collections, favorites, comparison, recent icons and reusable custom SVGs. **Showcase** indexes 168 audited feature families and 321 named states. Entries with a supported destination can open the corresponding inherited page. The [coverage ledger](docs/DESKTOP_FIDELITY.md) records which interactions and data states are available. The earlier Studio prototype remains available at `/?prototype=1` with its original fixtures.
 

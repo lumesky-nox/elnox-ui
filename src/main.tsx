@@ -78,6 +78,7 @@ function Studio() {
   const [revisionName, setRevisionName] = useState('')
   const [projects, setProjects] = useState<ProjectSummary[]>([])
   const [route, setRoute] = useState('/')
+  const [navigationRequest, setNavigationRequest] = useState(0)
   const [rendered, setRendered] = useState<{ route: string; layers: CanvasLayer[] }>({ route: '/', layers: [] })
   const [mode, setMode] = useState<Mode>('edit')
   const [showLiveStatus, setShowLiveStatus] = useState(false)
@@ -111,7 +112,9 @@ function Studio() {
   }, [])
   const navigate = useCallback((next: string) => {
     const destination = prototype ? routes.find(item => item.path === routePath(next))?.path : desktopRoute(next)
-    if (destination) setRoute(destination)
+    if (!destination) return
+    setRoute(destination)
+    setNavigationRequest(previous => previous + 1)
   }, [])
   const position = useCallback((id: string, point: { x: number; y: number }) => {
     change(current => {
@@ -210,8 +213,8 @@ function Studio() {
   }, [selected, rendered, route, editText])
 
   const publishFrame = useCallback(() => {
-    frame.current?.contentWindow?.postMessage({ type: 'frame', value: { design, route, mode, selected, scene, theme, platform, snapping } satisfies FrameState }, location.origin)
-  }, [design, route, mode, selected, scene, theme, platform, snapping])
+    frame.current?.contentWindow?.postMessage({ type: 'frame', value: { design, route, navigationRequest, mode, selected, scene, theme, platform, snapping } satisfies FrameState }, location.origin)
+  }, [design, route, navigationRequest, mode, selected, scene, theme, platform, snapping])
   useEffect(() => publishFrame(), [publishFrame])
   useEffect(() => {
     const receive = (event: MessageEvent<FrameEvent>) => {
@@ -221,7 +224,11 @@ function Studio() {
       if (data.type === 'shortcut') handleCommand(data.command)
       if (data.type === 'desktop-layout') setDesktopLayout(data)
       if (data.type === 'layers') setRendered({ route: data.route, layers: data.layers })
-      if ((data.type === 'route' || data.type === 'route-changed') && mode === 'preview') navigate(data.route)
+      if (data.type === 'route' && prototype && mode === 'preview') navigate(data.route)
+      if (data.type === 'route-changed' && !prototype) {
+        const observed = desktopRoute(data.route)
+        if (observed) setRoute(observed)
+      }
       if (mode !== 'edit') return
       if (data.type === 'delete-text') deleteText()
       if (data.type === 'text' && typeof data.value === 'string' && data.value.length <= maxLayerText &&

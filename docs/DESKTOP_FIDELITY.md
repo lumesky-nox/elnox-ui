@@ -38,4 +38,12 @@ The screenshot referenced in the brief was optional and unavailable. The standal
 
 ## Verification
 
-The pinned build, Studio TypeScript/Vite build, 5 Node tests and 10 Chromium tests passed. The browser regression suite verified original navigation and rendered-page links, a saved icon-only navigation control that retains its accessible name and action, a real Skills details dialog and Settings overlay, an audited Settings deep link, a styled Memory field, a restored fixture transcript, synthetic Session Import browsing, and an inherited chat turn handled by the fixture gateway. Tests use a scratch design store.
+The pinned build, Studio TypeScript/Vite build, 6 Node tests and 14 Chromium tests passed. The browser regression suite verified original navigation and rendered-page links, a saved icon-only navigation control that retains its accessible name and action, a real Skills details dialog and Settings overlay, an audited Settings deep link, a styled Memory field, a restored fixture transcript, synthetic Session Import browsing, and an inherited chat turn handled by the fixture gateway. Tests use a scratch design store.
+
+## Direct Preview interaction
+
+Start from Chat and choose **Preview** in the Studio toolbar. Operate Desktop inside the canvas. The iframe keeps the same document, router, view state and fixture connection as users move between surfaces. Studio's route display follows the inherited router. The Page selector and Showcase remain available for design review.
+
+Chromium reproduced a Profiles close failure below 100% canvas scale. The former overflow wrapper scrolled when the browser brought a control into view, shifting the transformed iframe away from its clip and hit targets. The canvas now clips without becoming a scroll container. Preview detaches the Edit selection and resize UI and unregisters its input listeners. Browser tests use real mouse clicks at the inherited controls' coordinates, including a scaled canvas, and verify that Edit selects a control while Preview activates it. The click-only flow opens and closes Profiles and Settings, changes a dropdown selection, switches Skills and Plugins, closes a catalog dialog, applies the Focus layout, sends a fixture chat message and verifies its reply after reopening Settings.
+
+Run the direct interaction cases with `npm run test:browser -- preview-interaction.spec.ts` after preparing the pinned renderer. Fixture data and native admission remain separate from browser interaction coverage.

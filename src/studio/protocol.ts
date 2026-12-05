@@ -2,7 +2,7 @@ import type { Design } from '../design.ts'
 import type { Scene } from '../registry.ts'
 export type Mode = 'edit' | 'preview'
 export type FrameState = {
-  design: Design; route: string; mode: Mode; selected: string[]; scene: Scene;
+  design: Design; route: string; navigationRequest: number; mode: Mode; selected: string[]; scene: Scene;
   theme: 'light' | 'dark'; platform: 'windows' | 'macos' | 'linux'; snapping: boolean
 }
 export type TextLayer = { original: string; removable: boolean; exportable: boolean }

@@ -60,7 +60,7 @@ function FixturePage({ route }: { route: string }) {
 
 function Canvas() {
   const [frame, setFrame] = useState<FrameState>({
-    design: initialDesign(), route: '/', mode: 'edit', selected: [], scene: 'empty', theme: 'light', platform: 'windows', snapping: true
+    design: initialDesign(), route: '/', navigationRequest: 0, mode: 'edit', selected: [], scene: 'empty', theme: 'light', platform: 'windows', snapping: true
   })
   const [draft, setDraft] = useState('')
   const [lastMessage, setLastMessage] = useState('')
