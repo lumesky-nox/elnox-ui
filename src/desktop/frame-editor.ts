@@ -40,7 +40,7 @@ function scan(route: string): CanvasLayer[] {
     if (icon && !icon.closest(`[data-studio-layer="${id}.icon"]`)) mark(icon, `${id}.icon`)
     if (label) mark(label, `${id}.label`)
   }
-  const nodes = document.querySelectorAll<HTMLElement>('h1,h2,h3,[role="tab"],[role="dialog"],button,[data-studio-layer]')
+  const nodes = document.querySelectorAll<HTMLElement>('h1,h2,h3,[role="tab"],[role="dialog"],button,[data-tour^="field-"],[data-studio-layer]')
   const entries: CanvasLayer[] = []
   const seen = new Set<string>()
   const counts = new Map<string, number>()
@@ -48,12 +48,14 @@ function scan(route: string): CanvasLayer[] {
     if (!node.getClientRects().length || getComputedStyle(node).visibility === 'hidden' || node.closest('#studio-editor-tools')) continue
     let id = node.dataset.studioLayer
     const role = node.getAttribute('role')
+    const marker = node.getAttribute('data-tour')
+    const field = marker?.startsWith('field-') ? node.querySelector('span.min-w-0')?.textContent : undefined
     const kind = role === 'dialog' || /^H[1-3]$/.test(node.tagName) ? 'section' : 'control'
     const name = (editorControl(id ?? '')?.label ?? canvasLayers.find(layer => layer.id === id)?.label ??
-      node.getAttribute('aria-label') ?? node.getAttribute('title') ?? node.textContent ?? '').replace(/\s+/g, ' ').trim()
+      node.getAttribute('aria-label') ?? node.getAttribute('title') ?? field ?? node.textContent ?? '').replace(/\s+/g, ' ').trim()
     if (!name || name.length > 110 || id?.endsWith('.icon') || id?.endsWith('.label')) continue
     if (!id || id.startsWith('desktop.')) {
-      const key = [routePath(route), node.tagName, role, name].join(':')
+      const key = [routePath(route), node.tagName, role, marker ?? name].join(':')
       const count = counts.get(key) ?? 0
       counts.set(key, count + 1)
       id = `desktop.${fingerprint(key)}-${count}`
@@ -63,7 +65,7 @@ function scan(route: string): CanvasLayer[] {
     seen.add(id)
     let destination = editorControl(id)?.route ?? (node.closest('[data-tour="page-tabs"]') ? tabDestination(route, name) : undefined)
     if (!destination && node.closest('[data-tour="overlay-nav"]')) {
-      destination = settingsNavDestination(route, node.getAttribute('data-tour'))
+      destination = settingsNavDestination(route, marker)
     }
     if (!destination) {
       if (name === 'Open settings') destination = '/settings'

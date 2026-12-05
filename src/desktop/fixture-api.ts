@@ -51,6 +51,16 @@ const toolsets = [
   { name: 'file', label: 'Files', description: 'Read and edit workspace files.', enabled: true, available: true, tools: ['read_file', 'write_file'] },
   { name: 'web', label: 'Web', description: 'Search public material and read documents.', enabled: false, available: true, tools: ['web_search'] }
 ]
+const foreignSessions = [
+  { id: 'studio-import-codex', source: 'codex', label: 'Codex', title: 'Review the project outline', cwd: '/studio/project',
+    mtime: epoch, turn_count: 2, excerpt: 'Read the outline and suggest a shorter introduction.' },
+  { id: 'studio-import-claude', source: 'claude', label: 'Claude Code', title: 'Draft release notes', cwd: '/studio/notes',
+    mtime: epoch - 86400, turn_count: 2, excerpt: 'Summarize the changes in the next draft.' }
+]
+const foreignMessages = {
+  'studio-import-codex': 'Keep the introduction to two paragraphs and explain the review scope first.',
+  'studio-import-claude': 'The draft release notes cover setup, UI changes and verification.'
+}
 const jobs = [
   { id: 'studio-weekly', name: 'Weekly reading list', description: 'Summarize this week’s reading notes.', prompt: 'Collect the weekly reading notes.',
     schedule: { kind: 'cron', expr: '0 9 * * 1', display: 'Mondays at 9:00' }, schedule_display: 'Mondays at 9:00',
@@ -141,11 +151,28 @@ export function fixtureRest(request: DesktopRequest): unknown {
   throw new Error(`Studio has no fixture for ${path}`)
 }
 
-export type FixtureRpcParams = { action?: string; session_id?: string; text?: string }
+export type FixtureRpcParams = {
+  action?: string; session_id?: string; text?: string; source?: string | null; id?: string; offset?: number
+}
 
 export function fixtureRpc(method: string, params?: FixtureRpcParams): unknown {
   if (method === 'session.create' || method === 'session.resume' || method === 'session.activate' || method === 'session.attach') {
     return { session_id: demoSession.id, stored_session_id: demoSession.id, info: { ...demoSession, provider: model.provider, running: false, desktop_contract: 8 }, messages: demoMessages }
+  }
+  if (method === 'session.foreign.list') return {
+    sessions: params?.offset ? [] : foreignSessions.filter(session => !params?.source || session.source === params.source),
+    next_offset: null, host: 'Studio fixture', unreadable: 0
+  }
+  if (method === 'session.foreign.preview') {
+    const session = foreignSessions.find(row => row.id === params?.id)
+    if (!session) return undefined
+    return {
+      truncated: false, total: 2, already_imported: null, cwd: session.cwd,
+      messages: [
+        { role: 'user', content: session.excerpt },
+        { role: 'assistant', content: foreignMessages[session.id as keyof typeof foreignMessages] }
+      ]
+    }
   }
   if (method === 'session.info') return { ...demoSession, provider: model.provider, running: false, desktop_contract: 8 }
   if (method === 'client.replay' || method === 'events.replay') return { events: [], replay_epoch: 'studio' }

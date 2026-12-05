@@ -146,6 +146,11 @@ test('Showcase opens populated settings and the fixture history from audited dee
   await memory.getByRole('button', { name: 'Open Page for Editing' }).click()
   await expect(canvas.locator('input[type="number"][value="2200"]')).toBeVisible()
   await expect(canvas.locator('input[type="number"][value="1400"]')).toBeVisible()
+  const limit = canvas.locator('[data-tour="field-memory.memory_char_limit"]')
+  await expect(limit).toHaveAttribute('data-studio-layer', /^desktop\./)
+  await limit.locator('input').click()
+  await page.getByRole('spinbutton', { name: 'Padding', exact: true }).fill('12')
+  await expect(limit).toHaveCSS('padding', '12px')
 
   await openShowcase('Appearance → Theme')
   const theme = page.locator('details').filter({ has: page.locator('summary', { hasText: 'Appearance → Theme' }) })
@@ -160,4 +165,18 @@ test('Showcase opens populated settings and the fixture history from audited dee
   await history.getByRole('button', { name: 'saved active', exact: true }).click()
   await expect(canvas.getByText('What should we review first?', { exact: true })).toBeVisible()
   await expect(canvas.getByText('Start with the sidebar and Settings. Then review the Skills and Plugins pages together.', { exact: true })).toBeVisible()
+})
+
+
+test('the original Session Import overlay browses synthetic sessions and transcripts', async ({ page }) => {
+  await page.goto('/')
+  const canvas = page.frameLocator('iframe[title="Inherited Desktop preview"]')
+  await expect(canvas.locator('[data-slot="composer-rich-input"]').first()).toBeEditable({ timeout: 12000 })
+  await page.getByRole('combobox', { name: 'Page', exact: true }).selectOption('/session-import')
+  await page.getByRole('button', { name: 'Preview', exact: true }).click()
+  await canvas.getByRole('button', { name: /Review the project outline/ }).click()
+  await expect(canvas.getByText('Keep the introduction to two paragraphs and explain the review scope first.', { exact: true })).toBeVisible()
+  await canvas.getByRole('button', { name: 'Claude Code', exact: true }).click()
+  await expect(canvas.getByRole('button', { name: /Review the project outline/ })).toHaveCount(0)
+  await expect(canvas.getByRole('button', { name: /Draft release notes/ })).toBeVisible()
 })
