@@ -150,3 +150,8 @@ input[type=checkbox] { accent-color: var(--accent); }
 .preview-admission h2 { margin: 0; font-size: 16px; }
 .preview-admission p { color: var(--muted); margin: 8px 0 14px; }
 .inspector textarea { width: 100%; resize: vertical; padding: 6px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; font: inherit; }
+
+.canvas-area.actual-size { justify-content: start; align-content: start; overflow: auto; }
+.canvas-area:fullscreen { background: var(--panel); }
+.selection-tools[aria-label="Selection breadcrumbs"] { flex-wrap: wrap; }
+.selection-tools[aria-label="Selection breadcrumbs"] button { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

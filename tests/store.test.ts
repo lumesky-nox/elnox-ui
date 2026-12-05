@@ -10,7 +10,9 @@ import { findIcons } from '../server/icons.ts'
 test('validates migrations, layer overrides and structured moves', () => {
   const original = initialDesign()
   assert.deepEqual(parseDesign({ ...original, schema: 0 }), original)
-  assert.throws(() => parseDesign({ ...original, schema: 2 }))
+  const legacy = writeLayer(original, 'nav.capabilities.label', { label: 'Saved name', style: { color: '#123456' } })
+  assert.deepEqual(parseDesign({ ...legacy, schema: 1 }), legacy)
+  assert.throws(() => parseDesign({ ...original, schema: 3 }))
   assert.throws(() => parseDesign({ ...original, order: original.order.map(() => 'nav.inbox') }))
   const moved = reorderNavigation(original, 'nav.capabilities', 'nav.new-session')
   assert.equal(moved.order[0], 'nav.capabilities')

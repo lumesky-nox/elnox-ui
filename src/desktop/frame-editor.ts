@@ -1,16 +1,21 @@
 import { layerFor, maxLayerText } from '../design.ts'
 import { canvasLayers, editorControl, navById } from '../registry.ts'
-import { fonts, presentation, shadows } from '../studio/presentation.ts'
+import { fonts, shadows } from '../studio/presentation.ts'
 import type { CanvasLayer, FrameState, Mode } from '../studio/protocol.ts'
 import { $layoutTree, $activePresetId } from 'studio:layout-store'
 import { $layoutEditMode } from 'studio:layout-edit-mode'
 import { notifySessionsChanged } from 'studio:live-sync'
 import { onTextLayers, textLayers } from './copy-bindings'
 import { setFixtureScene } from './fixture-api'
+import { surfaceRules, surfaceSelector } from './surface-style'
 import { readFrame, sendFrame, setFrame } from './frame-state'
 import { desktopRoute, routePath, settingsNavDestination, tabDestination } from './routes'
 
-const layerSelector = '[data-studio-layer]'
+const layerSelector = '[data-studio-layer],[data-studio-source]'
+const idOf = (node: Element | null | undefined) => node?.getAttribute('data-studio-layer') ?? node?.getAttribute('data-studio-source') ?? undefined
+const sourceId = (id: string) => /^(source|surface)\./.test(id)
+const locate = (id: string) => Array.from(document.querySelectorAll(surfaceSelector(id)))
+  .find(node => node.getClientRects().length) ?? null
 const staticLayers = [
   ['[data-composer-target="main"]', 'app.workspace'],
   ['[data-slot="composer-root"]', 'app.composer'],
@@ -18,9 +23,6 @@ const staticLayers = [
   ['[data-overlay-surface] h1', 'overlay.heading'],
   ['[data-sonner-toast]', 'overlay.toast']
 ]
-const pixels = new Set(['width', 'height', 'min-width', 'max-width', 'min-height', 'max-height', 'padding', 'margin', 'gap',
-  'font-size', 'letter-spacing', 'border-width', 'border-radius'])
-
 function mark(node: HTMLElement | SVGElement, id: string) {
   if (!node.dataset.studioLayer) node.dataset.studioLayer = id
 }
@@ -43,20 +45,30 @@ function scan(route: string): CanvasLayer[] {
     if (icon && !icon.closest(`[data-studio-layer="${id}.icon"]`)) mark(icon, `${id}.icon`)
     if (label) mark(label, `${id}.label`)
   }
-  const nodes = document.querySelectorAll<HTMLElement>('h1,h2,h3,[role="tab"],[role="dialog"],button,[data-tour^="field-"],[data-studio-layer]')
+  const nodes = document.querySelectorAll<HTMLElement>('h1,h2,h3,[role="tab"],[role="dialog"],button,[data-tour^="field-"],' + layerSelector)
+  const duplicates = new Map<string, number>()
+  for (const node of nodes) {
+    const id = idOf(node)
+    if (id && node.getClientRects().length) duplicates.set(id, (duplicates.get(id) ?? 0) + 1)
+  }
   const entries: CanvasLayer[] = Array.from(textLayers(), ([id, text]) => ({ id, label: text.original, text, kind: 'text' }))
-  const seen = new Set(entries.map(entry => entry.id))
+  const byId = new Map(entries.map(entry => [entry.id, entry]))
+  const seen = new Set(byId.keys())
   const counts = new Map<string, number>()
   for (const node of nodes) {
     if (!node.getClientRects().length || getComputedStyle(node).visibility === 'hidden' || node.closest('#studio-editor-tools,#studio-design-visuals')) continue
-    let id = node.dataset.studioLayer
+    let id = idOf(node)
     const role = node.getAttribute('role')
     const marker = node.getAttribute('data-tour')
-    const field = marker?.startsWith('field-') ? node.querySelector('span.min-w-0')?.textContent : undefined
+    const field = marker?.startsWith('field-')
+      ? (id ? textLayers().get(id + '.label')?.original : undefined) ?? node.querySelector('span.min-w-0')?.textContent ?? marker.slice(6)
+      : undefined
     const kind = role === 'dialog' || /^H[1-3]$/.test(node.tagName) ? 'section' : 'control'
+    const title = sourceId(id ?? '') && !node.matches('button,a,[role=tab],h1,h2,h3,h4,p,label,span,summary')
+      ? node.getAttribute('data-slot') ?? node.tagName.toLowerCase() : undefined
     const name = (editorControl(id ?? '')?.label ?? canvasLayers.find(layer => layer.id === id)?.label ??
-      node.getAttribute('aria-label') ?? node.getAttribute('title') ?? field ?? node.textContent ?? '').replace(/\s+/g, ' ').trim()
-    if (!name || name.length > 110 || id?.endsWith('.icon') || id?.endsWith('.label')) continue
+      node.getAttribute('aria-label') ?? node.getAttribute('title') ?? field ?? title ?? node.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 110) || (id ? node.tagName.toLowerCase() : '')
+    if (!name) continue
     if (!id || id.startsWith('desktop.')) {
       const key = [routePath(route), node.tagName, role, marker ?? name].join(':')
       const count = counts.get(key) ?? 0
@@ -64,7 +76,16 @@ function scan(route: string): CanvasLayer[] {
       id = `desktop.${fingerprint(key)}-${count}`
       node.dataset.studioLayer = id
     }
-    if (seen.has(id)) continue
+    const contentHost = /\.(label|icon)$/.test(id) ? node.parentElement?.closest(surfaceSelector(id.slice(0, id.lastIndexOf('.')))) : null
+    const parent = idOf(contentHost ?? node.parentElement?.closest(layerSelector))
+    const authored = sourceId(id)
+    const metadata = { parent: parent === id ? undefined : parent, tag: node.tagName.toLowerCase(),
+      source: authored, instances: duplicates.get(id) ?? 1 }
+    if (seen.has(id)) {
+      const entry = byId.get(id)
+      if (entry && !entry.tag) Object.assign(entry, metadata)
+      continue
+    }
     seen.add(id)
     let destination = editorControl(id)?.route ?? (node.closest('[data-tour="page-tabs"]') ? tabDestination(route, name) : undefined)
     if (!destination && node.closest('[data-tour="overlay-nav"]')) {
@@ -75,8 +96,9 @@ function scan(route: string): CanvasLayer[] {
       if (name.startsWith('Manage profiles')) destination = '/profiles'
       if (name === 'Agent activity') destination = '/agents'
     }
-    entries.push({ id, label: name, kind, destination })
-    if (entries.length >= 120) break
+    const entry: CanvasLayer = { id, label: id.endsWith('.icon') ? 'Icon' : name, kind, destination, ...metadata }
+    entries.push(entry)
+    byId.set(id, entry)
   }
   return entries
 }
@@ -86,19 +108,7 @@ function styles(state: FrameState) {
   const declarations: string[] = []
   for (const id of ids) {
     const edit = layerFor(state.design, id, state.route)
-    const selector = `[data-studio-layer="${CSS.escape(id)}"]`
-    const inline = Object.entries(presentation(edit.style) ?? {}).flatMap(([name, value]) => {
-      if (value === undefined || name.startsWith('--')) return []
-      const css = name.replace(/[A-Z]/g, match => '-' + match.toLowerCase())
-      return `${css}:${value}${typeof value === 'number' && pixels.has(css) ? 'px' : ''} !important`
-    })
-    if (edit.hidden) inline.push(state.mode === 'preview' ? 'display:none !important' : 'opacity:.25 !important')
-    if (inline.length) declarations.push(`${selector}{${inline.join(';')}}`)
-    const { hoverColor, hoverBackground, focusColor, activeBackground, disabledOpacity } = edit.style ?? {}
-    if (hoverColor || hoverBackground) declarations.push(`${selector}:hover{${hoverColor ? `color:${hoverColor}!important;` : ''}${hoverBackground ? `background:${hoverBackground}!important` : ''}}`)
-    if (focusColor) declarations.push(`${selector}:focus-visible{outline:2px solid ${focusColor}!important}`)
-    if (activeBackground) declarations.push(`${selector}:is(:active,[aria-current="page"],[aria-selected="true"]){background:${activeBackground}!important}`)
-    if (disabledOpacity !== undefined) declarations.push(`${selector}:is(:disabled,[aria-disabled="true"]){opacity:${disabledOpacity}!important}`)
+    declarations.push(...surfaceRules(surfaceSelector(id), edit, state.mode === 'edit'))
   }
   const { accent, surface, text, radius, font, duration, spacing, shadow } = state.design.tokens
   const tokens = [
@@ -116,7 +126,20 @@ function styles(state: FrameState) {
 }
 
 const currentRoute = () => desktopRoute(location.hash.slice(1) || '/') ?? '/'
-const findLayer = (event: Event) => event.target instanceof Element ? event.target.closest<HTMLElement>(layerSelector) : null
+function findLayer(event: Event) {
+  if (!(event.target instanceof Element)) return null
+  const icon = event.target.closest('[data-studio-layer$=".icon"]')
+  const layer = icon ?? event.target.closest(layerSelector)
+  if (!(event instanceof MouseEvent) || !event.altKey || !layer) return layer
+  const id = idOf(layer)
+  if (id && /\.(icon|label)$/.test(id)) {
+    const host = layer.parentElement?.closest(surfaceSelector(id.slice(0, id.lastIndexOf('.'))))
+    if (host) return host
+  }
+  const field = layer.closest('[data-studio-layer^="surface.field-"]')
+  if (field && field !== layer) return field
+  return layer.parentElement?.closest(layerSelector) ?? layer
+}
 
 export function installFrameEditor(setTheme: (theme: FrameState['theme']) => void) {
   if (window.parent === window) return
@@ -130,6 +153,25 @@ export function installFrameEditor(setTheme: (theme: FrameState['theme']) => voi
   handle.style.cssText = 'position:absolute;bottom:-4px;right:-4px;width:8px;height:8px;background:#36a879;pointer-events:auto;cursor:nwse-resize;'
   selection.append(handle)
   tools.append(selection)
+  const dragStyle = document.createElement('style')
+  const menu = document.createElement('div')
+  menu.setAttribute('role', 'menu')
+  menu.setAttribute('aria-label', 'Canvas layer actions')
+  menu.hidden = true
+  menu.style.cssText = 'position:fixed;z-index:2147483647;min-width:142px;padding:4px;background:var(--background);color:var(--foreground);border:1px solid var(--border);border-radius:6px;'
+  for (const [label, command] of [['Select parent', 'parent'], ['Reset appearance', 'reset'], ['Hide layer', 'hide'], ['Remove from layout', 'remove']] as const) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.textContent = label
+    button.setAttribute('role', 'menuitem')
+    button.style.cssText = 'display:block;width:100%;padding:4px 6px;text-align:left;'
+    button.addEventListener('click', () => {
+      menu.hidden = true
+      if (menu.dataset.id) sendFrame({ type: 'layer-command', command, id: menu.dataset.id })
+    })
+    menu.append(button)
+  }
+  tools.append(menu)
   const inline = document.createElement('textarea')
   inline.setAttribute('aria-label', 'Edit canvas text')
   inline.maxLength = maxLayerText
@@ -153,6 +195,7 @@ export function installFrameEditor(setTheme: (theme: FrameState['theme']) => voi
   let scheduled = false
   let overlayKey = ''
   let layoutKey = ''
+  let suppressClick = false
   let drag: { id: string; x: number; y: number; bounds: DOMRect; resize: boolean; visual?: { x: number; y: number } } | undefined
 
   function paint() {
@@ -178,7 +221,7 @@ export function installFrameEditor(setTheme: (theme: FrameState['theme']) => voi
     }
     if (state.mode !== 'edit' || !tools.isConnected) return
     const element = state.selected.length === 1
-      ? document.querySelector(`[data-studio-layer="${CSS.escape(state.selected[0])}"]`) : null
+      ? locate(state.selected[0]) : null
     const box = element?.getBoundingClientRect()
     const visible = Boolean(box?.width && box.height)
     selection.hidden = !visible
@@ -219,6 +262,8 @@ export function installFrameEditor(setTheme: (theme: FrameState['theme']) => voi
       editEvents.abort()
       editEvents = undefined
       drag = undefined
+      dragStyle.textContent = ''
+      menu.hidden = true
       stopInline(false)
       tools.remove()
     }
@@ -263,16 +308,18 @@ export function installFrameEditor(setTheme: (theme: FrameState['theme']) => voi
   function listenForEdits(signal: AbortSignal) {
     addEventListener('scroll', schedule, { capture: true, passive: true, signal })
     document.addEventListener('click', event => {
-      if (readFrame()?.mode !== 'edit' || event.target === inline) return
+      if (readFrame()?.mode !== 'edit' || event.target === inline || (event.target instanceof Node && menu.contains(event.target))) return
+      menu.hidden = true
       event.preventDefault()
       event.stopImmediatePropagation()
-      const id = findLayer(event)?.dataset.studioLayer
+      if (suppressClick) { suppressClick = false; return }
+      const id = idOf(findLayer(event))
       if (id) sendFrame({ type: 'select', id, multi: event.shiftKey || event.ctrlKey || event.metaKey })
     }, { capture: true, signal })
     document.addEventListener('dblclick', event => {
       const state = readFrame()
       const element = findLayer(event)
-      const id = element?.dataset.studioLayer
+      const id = idOf(element)
       const text = id ? textLayers().get(id) : undefined
       if (state?.mode !== 'edit' || !element || !id || !text) return
       const edit = layerFor(state.design, id, state.route)
@@ -294,40 +341,78 @@ export function installFrameEditor(setTheme: (theme: FrameState['theme']) => voi
     }, { capture: true, signal })
     document.addEventListener('pointerdown', event => {
       const state = readFrame()
-      if (!state || state.mode !== 'edit' || event.button !== 0 || event.target === inline) return
+      if (!state || state.mode !== 'edit' || event.button !== 0 || event.target === inline || (event.target instanceof Node && menu.contains(event.target))) return
       if (event.target instanceof HTMLElement && event.target.closest('input,textarea,select,[contenteditable="true"]')) event.preventDefault()
       const resize = event.target === handle
-      const element = resize ? document.querySelector(`[data-studio-layer="${CSS.escape(state.selected[0])}"]`) : findLayer(event)
-      const id = element?.getAttribute('data-studio-layer')?.replace(/\.(icon|label)$/, match => resize ? match : '')
+      const element = resize ? locate(state.selected[0]) : findLayer(event)
+      const id = idOf(element)
       if (!element || !id || layerFor(state.design, id, state.route).locked) return
       const visual = state.design.visuals.find(item => item.id === id)
-      if (resize || visual || navById.has(id)) {
-        drag = { id, x: event.clientX, y: event.clientY, bounds: element.getBoundingClientRect(), resize, visual }
-        event.preventDefault()
-      }
+      suppressClick = false
+      drag = { id, x: event.clientX, y: event.clientY, bounds: element.getBoundingClientRect(), resize, visual }
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      window.focus()
     }, { capture: true, signal })
-    addEventListener('pointercancel', () => { drag = undefined }, { signal })
+    document.addEventListener('contextmenu', event => {
+      const id = idOf(findLayer(event))
+      if (!id || event.target === inline) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      sendFrame({ type: 'select', id })
+      menu.dataset.id = id
+      menu.hidden = false
+      menu.style.left = Math.min(event.clientX, innerWidth - menu.offsetWidth - 4) + 'px'
+      menu.style.top = Math.min(event.clientY, innerHeight - menu.offsetHeight - 4) + 'px'
+      menu.querySelector('button')?.focus()
+    }, { capture: true, signal })
+    addEventListener('pointermove', event => {
+      const state = readFrame()
+      if (!state || !drag || event.altKey) return
+      const dx = event.clientX - drag.x
+      const dy = event.clientY - drag.y
+      if (Math.hypot(dx, dy) < 5 && !dragStyle.textContent) return
+      const edit = layerFor(state.design, drag.id, state.route)
+      dragStyle.textContent = surfaceRules(surfaceSelector(drag.id), drag.resize ? {
+        style: { width: Math.max(0, drag.bounds.width + dx), height: Math.max(0, drag.bounds.height + dy) }
+      } : { x: (edit.x ?? 0) + dx, y: (edit.y ?? 0) + dy }).join('\n')
+      schedule()
+    }, { signal })
+    addEventListener('pointercancel', () => { drag = undefined; dragStyle.textContent = ''; schedule() }, { signal })
     addEventListener('pointerup', event => {
       const state = readFrame()
       const start = drag
       drag = undefined
+      dragStyle.textContent = ''
+      schedule()
       if (!start || state?.mode !== 'edit') return
       const dx = event.clientX - start.x
       const dy = event.clientY - start.y
       if (Math.hypot(dx, dy) < 5) return
+      suppressClick = true
+      if (!state.selected.includes(start.id)) sendFrame({ type: 'select', id: start.id })
       const bound = (value: number) => Math.max(0, Math.min(1600, Math.round(value)))
       const snap = (value: number) => state.snapping ? Math.round(value / 8) * 8 : Math.round(value)
       if (start.resize) {
         sendFrame({ type: 'resize', id: start.id, width: bound(snap(start.bounds.width + dx)), height: bound(snap(start.bounds.height + dy)) })
       } else if (start.visual) {
         sendFrame({ type: 'position', id: start.id, x: snap(start.visual.x + dx), y: snap(start.visual.y + dy) })
-      } else {
+      } else if (navById.has(start.id) && event.altKey) {
         const row = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('button[data-studio-layer^="nav."]')
         const target = row?.dataset.studioLayer
         if (row && target) {
           const rect = row.getBoundingClientRect()
           sendFrame({ type: 'reorder', source: start.id, target, after: event.clientY > rect.top + rect.height / 2 })
         }
+      } else {
+        const edit = layerFor(state.design, start.id, state.route)
+        const clamp = (value: number, start: number, length: number, space: number) =>
+          Math.max(16 - start - length, Math.min(space - 16 - start, snap(value)))
+        const x = edit.x ?? 0
+        const y = edit.y ?? 0
+        sendFrame({ type: 'position', id: start.id,
+          x: x + clamp(dx, start.bounds.left, start.bounds.width, innerWidth),
+          y: y + clamp(dy, start.bounds.top, start.bounds.height, innerHeight) })
       }
     }, { signal })
     addEventListener('keydown', event => {
@@ -343,6 +428,13 @@ export function installFrameEditor(setTheme: (theme: FrameState['theme']) => voi
         }
         return
       }
+      if (key === 'escape') {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        if (!menu.hidden) menu.hidden = true
+        else sendFrame({ type: 'clear-selection' })
+        return
+      }
       const writing = event.target instanceof HTMLElement && (event.target.isContentEditable || ['INPUT','TEXTAREA','SELECT'].includes(event.target.tagName))
       if (!writing && (key === 'delete' || key === 'backspace') && state.selected.some(id => textLayers().has(id))) {
         event.preventDefault()
@@ -350,7 +442,23 @@ export function installFrameEditor(setTheme: (theme: FrameState['theme']) => voi
         sendFrame({ type: 'delete-text' })
         return
       }
+      const vectors: Record<string, [number, number]> = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }
+      if (!writing && !mod && menu.hidden && state.selected.length && vectors[key]) {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        const [dx, dy] = vectors[key]
+        const distance = event.shiftKey ? 8 : 1
+        sendFrame({ type: 'nudge', dx: dx * distance, dy: dy * distance })
+        return
+      }
+      if (!writing && menu.hidden && (key === 'delete' || key === 'backspace') && state.selected[0]) {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        sendFrame({ type: 'layer-command', command: 'remove', id: state.selected[0] })
+        return
+      }
       const command = mod && key === 's' ? 'save' :
+        mod && key === 'y' && !writing ? 'redo' :
         mod && key === 'z' && !writing ? event.shiftKey ? 'redo' : 'undo' : undefined
       if (!command) return
       event.preventDefault()
@@ -360,7 +468,7 @@ export function installFrameEditor(setTheme: (theme: FrameState['theme']) => voi
   }
 
   function start() {
-    document.head.append(style)
+    document.head.append(style, dragStyle)
     document.body.append(overlays)
     applyInteractionMode(readFrame()?.mode ?? 'preview')
     const observer = new MutationObserver(mutations => {

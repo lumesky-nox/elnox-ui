@@ -12,7 +12,7 @@ test('edits, hides, removes and restores source-backed copy in the inherited she
   // The browser suite shares a scratch disk store. Begin from the original
   // renderer design regardless of what other tests saved in that store.
   await page.getByRole('button', { name: 'Version history', exact: true }).click()
-  await page.getByRole('button', { name: /^Original template/ }).click()
+  await page.getByRole('button', { name: 'Original template Restore layout and presentation', exact: true }).click()
   await sidebar.dblclick()
   const direct = canvas.getByRole('textbox', { name: 'Edit canvas text' })
   await direct.fill('Research tools')

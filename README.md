@@ -25,11 +25,13 @@ Open **http://127.0.0.1:5173/**. If port 5173 is occupied, run `npm run dev -- -
 
 1. In **Edit**, select **Capabilities** in the canvas or Layers.
 2. In **Design → Content**, choose **Icon only**, click **Browse**, then search for `brain`. Pick a family and adjust icon width or height.
-3. Drag the row within the sidebar. The layer move buttons provide the same structured action. Use the handle to resize the row, or use the Layout and Appearance fields.
+3. Drag a layer to offset it from its original position. The layer move buttons still change sidebar order. Use the handle for size, or use the Position, Layout and Appearance fields.
 4. Click **Save** or press **Ctrl+S**. Save As creates a separately named design. Version history saves named checkpoints and restores a saved revision or the original template into the editor.
 5. Refresh and switch to **Preview**. The edited control keeps its accessible name and opens the original route with the simulated backend.
 
-In **Layers**, select a navigation element and use **Edit Element** or **Open Page for Editing**. **Rendered page** lists controls and sections discovered in the current viewport, including visible modal content. For layout or color changes to available CSS-backed controls, use **Properties**. In **Preview**, click directly in Desktop to navigate, switch tabs, work with overlays and use the composer. The Studio Page selector is optional.
+To edit the original **Files** tab, select the populated fixture, open **Design review** in Preview and choose **Layout editor → Focus → Done**. In Edit, double-click **Files** to rename its label. Alt-click the label to select the whole tab, then browse Assets to add a folder icon. The tab continues to activate the read-only fixture workspace in Preview.
+
+In **Layers**, select a navigation element and use **Edit Element** or **Open Page for Editing**. **Rendered page** lists selectable elements in a hierarchy. Breadcrumbs lead to the parent. Alt-click a label or icon to select its owning control. Right-click for visibility and reset actions. Arrow keys nudge and Shift+Arrow moves by eight pixels. For layout or color changes to available CSS-backed controls, use **Properties**. In **Preview**, click directly in Desktop to navigate, switch tabs, work with overlays and use the composer. The Studio Page selector is optional.
 
 **Assets** includes six local Iconify collections, favorites, comparison, recent icons and reusable custom SVGs. **Showcase** indexes 168 audited feature families and 321 named states. Entries with a supported destination can open the corresponding inherited page. The [coverage ledger](docs/DESKTOP_FIDELITY.md) records which interactions and data states are available. The earlier Studio prototype remains available at `/?prototype=1` with its original fixtures.
 
@@ -45,7 +47,7 @@ npm run export:patch -- --design ./elnox-design.json --source ../elnox-preview -
 git -C ../elnox-preview apply --check ../elnox-ui/navigation.patch
 ```
 
-The exporter covers shared sidebar ordering, labels, icon substitutions, dimensions, supported styles and reviewed static text anchors. It reports preview-only changes, validates the exact source pin and writes a patch outside the Desktop checkout. Page overrides, arbitrary component moves, visual annotations and Settings edits remain in the portable JSON. Native Electron behavior needs separate verification after applying a reviewed patch.
+The exporter covers shared sidebar ordering and supported source-bound changes, including Files and the Settings titlebar control. It validates the exact source pin, checks patch applicability and reports preview-only changes. Page overrides, Studio annotations and runtime-only layers stay in the design JSON. Native Electron behavior needs separate verification after applying a reviewed patch.
 
 ## Verify
 
@@ -63,6 +65,6 @@ The test runner starts a separate loopback server and scratch design store. The 
 
 In **Edit**, select bound copy and use **Properties → Text**, or double-click it on the canvas and press **Ctrl+Enter** to commit. The Text panel accepts empty and multiline values. **Hide text** keeps the component and its layout box. **Remove text element** is available for approved standalone copy and lets its section reflow. Delete and Backspace remove optional text and hide required labels. Use Undo or Reset to restore the original. For live input, shortcuts and layout controls, switch to **Preview**.
 
-The current source bindings cover sidebar and Settings navigation labels, the Skills and Plugins discovery headings, catalog helper text, the Connectors action label, Session Import heading, helper and search placeholder, and titles for Profiles, Scheduled jobs and the layout palette. Dynamic records and transcript data remain fixture content. Shared copy edits at reviewed source anchors can be exported. Page overrides, unbound text and Settings label changes stay in the design. The Text panel identifies export availability.
+Source bindings include eligible static JSX labels, the Files pane tab, sidebar and Settings navigation labels, the Skills and Plugins discovery headings, catalog helper text, the Connectors action label, Session Import heading, helper and search placeholder, and titles for Profiles, Scheduled jobs and the layout palette. Dynamic records and transcript data remain fixture content. Shared copy edits at reviewed source anchors can be exported. Page overrides, unbound text and Settings overlay navigation label changes stay in the design. The Text panel identifies export availability.
 
 The preview backend switch keeps **Fixture Preview** and **Live Desktop Preview** distinct. [Native admission and layout persistence](docs/LIVE_PREVIEW.md)

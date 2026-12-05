@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import tailwind from '@tailwindcss/vite'
 import { build } from 'vite'
+import { instrumentSurface } from './surface-bindings.mjs'
 import { copyBindings, prepareCopy } from './copy-bindings.mjs'
 import { baseline } from '../src/registry.ts'
 
@@ -33,7 +34,10 @@ const shimPlugin = {
     if (resolve(id) === entry) return `import ${JSON.stringify(fixture)}\n${code}`
     const path = sourcePath(id)
     const bindings = copyBindings.filter(binding => binding.file === `apps/desktop/${path}`)
-    if (bindings.length) return prepareCopy(code, bindings, resolve(root, 'src/desktop/copy-bindings.tsx'))
+    if (bindings.length) {
+      const instrumented = instrumentSurface(code, `apps/desktop/${path}`, resolve(root, 'src/desktop/source-surface.tsx'))
+      return prepareCopy(instrumented.source, bindings, resolve(root, 'src/desktop/copy-bindings.tsx'))
+    }
     const source = JSON.stringify(resolve(root, 'src/desktop/row-bindings.tsx'))
     function replaceOnce(text, previous, next) {
       if (text.split(previous).length !== 2) throw new Error(`Desktop Studio anchor changed in ${path}: ${previous.slice(0, 55)}`)
@@ -70,6 +74,11 @@ const shimPlugin = {
         '      )}>\n      <span className="min-w-0 flex-1 truncate">{label}</span>\n      </StudioRowContents>')
       return `import { studioSettingsId, useStudioAriaName, StudioRowContents } from ${source}\n${code}`
     }
+    const instrumented = instrumentSurface(code, `apps/desktop/${path}`, resolve(root, 'src/desktop/source-surface.tsx')).source
+    return path === 'src/app/capabilities/scope-selector.tsx'
+      ? replaceOnce(instrumented, "label: p.is_default ? 'Hermes (default)' : p.name",
+        "label: p.name === 'fenko' ? (p.display_name ?? 'Fenko') : p.is_default ? 'Hermes (default)' : p.name")
+      : instrumented
   }
 }
 const emoji = fromDesktop.resolve('emojibase-data/en/data.json')

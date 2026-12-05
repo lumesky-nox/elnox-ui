@@ -4,12 +4,22 @@ import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import ts from 'typescript'
+import { instrumentSurface, surfaceFile } from './surface-bindings.mjs'
+import { surfaceRules, surfaceSelector } from '../src/desktop/surface-style.ts'
 import { copyBindings, exportCopy } from './copy-bindings.mjs'
 import { parseDesign } from '../src/design.ts'
 import { baseline, navSource, navigation, navIds } from '../src/registry.ts'
 
 const sourceDir = dirname(navSource)
 const helperFile = `${sourceDir}/studio-presentation.tsx`
+const surfaceDir = 'apps/desktop/src/studio-design'
+const surfaceHelper = `${surfaceDir}/surface.tsx`
+const surfaceContents = `${surfaceDir}/surface-contents.tsx`
+const surfaceCss = `${surfaceDir}/surface.css`
+const sourceKeys = new Set([
+  'label', 'originalText', 'textVisibility', 'display', 'iconPlacement', 'icon', 'iconWidth', 'iconHeight', 'iconColor',
+  'iconOpacity', 'iconRotation', 'iconPadding', 'iconMargin', 'iconStroke'
+])
 const styleKeys = new Set([
   'width','height','minWidth','maxWidth','minHeight','maxHeight','padding','margin','gap','fontSize','fontWeight','lineHeight',
   'letterSpacing','textAlign','textTransform','textDecoration','justifyContent','alignItems','flexDirection','overflow',
@@ -39,12 +49,18 @@ function assetUrl(edit, used) {
 export function planDesign(design) {
   const edits = {}
   const copies = {}
+  const surfaces = {}
   const copyIds = new Map(copyBindings.flatMap(binding => [
     [binding.id, binding], ...(binding.variant ? [[binding.variant.id, binding]] : [])
   ]))
   const previewOnly = []
   const used = new Map()
   for (const [key, item] of Object.entries(design.layers)) {
+    if (/^(source|surface)\./.test(key)) {
+      surfaces[key] = item
+      if (item.icon) assetUrl(item, used)
+      continue
+    }
     if (copyIds.has(key)) {
       const binding = copyIds.get(key)
       if (item.label !== undefined || item.textVisibility === 'hide' || (item.textVisibility === 'remove' && binding.removable)) {
@@ -103,7 +119,7 @@ export function planDesign(design) {
     if (Object.keys(design.pageLayers[page]).length) previewOnly.push(`page override ${page}`)
   }
   previewOnly.push(...design.visuals.map(item => item.id))
-  return { edits, copies, order: design.order.map(id => id.slice(4)), previewOnly, licenses: Object.fromEntries(used) }
+  return { edits, copies, surfaces, order: design.order.map(id => id.slice(4)), previewOnly, licenses: Object.fromEntries(used) }
 }
 
 function helper(plan) {
@@ -169,8 +185,40 @@ export function exportPatch(input, source, output) {
   if (git(root, 'rev-parse', 'HEAD').trim() !== baseline) fail(`Use a disposable source worktree at ${baseline}.`)
   const plan = planDesign(design)
   const selectedCopies = copyBindings.filter(binding => plan.copies[binding.id] || plan.copies[binding.variant?.id])
-  const files = [...new Set(selectedCopies.map(binding => binding.file))]
-  if (git(root, 'status', '--porcelain', '--', navSource, helperFile, ...files)) fail('Desktop source contains edits in the export targets.')
+  const files = new Set(selectedCopies.map(binding => binding.file))
+  const surfaces = new Map()
+  const targets = new Set(Object.keys(plan.surfaces))
+  if (targets.size) {
+    const paths = git(root, 'ls-tree', '-r', '--name-only', baseline, '--', 'apps/desktop/src').trim().split('\n')
+      .filter(file => file.endsWith('.tsx'))
+    for (const file of paths) {
+      if (![...targets].some(id => id.startsWith('source.') || surfaceFile(id) === file)) continue
+      const current = readFileSync(join(root, file), 'utf8').replace(/\r\n/g, '\n')
+      const entry = relative(dirname(file), surfaceHelper).replaceAll('\\', '/').replace(/\.tsx$/, '')
+      const next = instrumentSurface(current, file, entry.startsWith('.') ? entry : './' + entry, targets)
+      if (next.found.length) {
+        surfaces.set(file, next)
+        files.add(file)
+      }
+    }
+  }
+  const found = new Set([...surfaces.values()].flatMap(item => item.found))
+  const appearance = {}
+  const css = []
+  for (const [id, edit] of Object.entries(plan.surfaces)) {
+    const host = id.replace(/\.(label|icon)$/, '')
+    const content = found.has(host + '.label') || Boolean(surfaceFile(host)) && found.has(host)
+    if (!(found.has(id) || content && /\.(label|icon)$/.test(id))) {
+      plan.previewOnly.push(id + ' (no verified source anchor)')
+      continue
+    }
+    const value = Object.fromEntries(Object.entries(edit).filter(([key]) => sourceKeys.has(key)))
+    if (value.icon) value.icon = { asset: value.icon.asset }
+    if (content) appearance[id] = value
+    else for (const key of Object.keys(value)) plan.previewOnly.push(id + '.' + key + ' (no content binding)')
+    css.push(...surfaceRules(surfaceSelector(id), edit))
+  }
+  if (git(root, 'status', '--porcelain', '--', navSource, helperFile, surfaceDir, ...files)) fail('Desktop source contains edits in the export targets.')
   const original = git(root, 'show', `${baseline}:${navSource}`)
   const rendered = patchSidebar(original)
   const newHelper = helper(plan)
@@ -182,9 +230,34 @@ export function exportPatch(input, source, output) {
     writeFileSync(join(scratch, 'a', navSource), original)
     writeFileSync(join(scratch, 'b', navSource), rendered)
     writeFileSync(join(scratch, 'b', helperFile), newHelper)
+    if (surfaces.size) {
+      mkdirSync(join(scratch, 'b', surfaceDir), { recursive: true })
+      const info = JSON.stringify(plan.licenses).replaceAll('*/', '* /')
+      const contents = readFileSync(new URL('../src/desktop/surface-contents.tsx', import.meta.url), 'utf8')
+      const component = `// Generated presentation for Desktop ${baseline}.
+      // Icon attribution: ${info}
+      import './surface.css'
+      import { SurfaceContents } from './surface-contents'
+      import type { SurfaceProps } from './surface-contents'
+      type Edit = Parameters<typeof SurfaceContents>[0]['edit']
+      const design: Record<string, Edit> = ${JSON.stringify(appearance, null, 2)}
+      export function StudioSurface(props: SurfaceProps) {
+        const id = props.id
+        if (!id) return props.original ?? props.icon
+        return <SurfaceContents {...props} edit={design[id] ?? {}} labelEdit={design[id + '.label'] ?? {}} iconEdit={design[id + '.icon'] ?? {}} />
+      }
+      `.trimEnd() + '\n'
+      checkSyntax(component, surfaceHelper)
+      writeFileSync(join(scratch, 'b', surfaceContents), contents)
+      writeFileSync(join(scratch, 'b', surfaceHelper), component)
+      writeFileSync(join(scratch, 'b', surfaceCss), css.join('\n') + '\n')
+    }
     for (const file of files) {
       const previous = git(root, 'show', `${baseline}:${file}`)
-      const next = exportCopy(previous, selectedCopies.filter(binding => binding.file === file), plan.copies)
+      const adjusted = surfaces.get(file)?.source
+      const cssPath = relative(dirname(file), surfaceCss).replaceAll('\\', '/')
+      const transformed = exportCopy(adjusted ?? previous, selectedCopies.filter(binding => binding.file === file), plan.copies)
+      const next = adjusted ? `import ${JSON.stringify(cssPath.startsWith('.') ? cssPath : './' + cssPath)}\n${transformed}` : transformed
       checkSyntax(next, file)
       for (const prefix of ['a', 'b']) mkdirSync(join(scratch, prefix, dirname(file)), { recursive: true })
       writeFileSync(join(scratch, 'a', file), previous)

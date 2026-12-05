@@ -33,10 +33,17 @@ const fields = {
 } as const
 export let fixtureScene = 'empty'
 export const setFixtureScene = (value: string) => { fixtureScene = value }
+export const fixtureHomeProfile = 'fenko'
+const fixtureWorkspace = '/studio/project'
+export function fixtureDirectory(path: string) {
+  if (path !== fixtureWorkspace) return { entries: [], error: 'This directory is outside the synthetic workspace.' }
+  return { entries: [{ name: 'Studio README.md', path: fixtureWorkspace + '/Studio README.md', isDirectory: false }] }
+}
 const profiles = [
-  { name: 'default', path: '/studio/default', is_active: true, is_default: true, description: 'Default assistant' },
-  { name: 'research', path: '/studio/research', is_active: false, is_default: false, description: 'Research workspace' },
-  { name: 'review', path: '/studio/review', is_active: false, is_default: false, description: 'Review workspace' }
+  { name: fixtureHomeProfile, display_name: 'Fenko', path: '/studio/fenko', is_active: true, is_default: true, description: 'Home assistant' },
+  { name: 'scout', path: '/studio/scout', is_active: false, is_default: false, description: 'Research' },
+  { name: 'echo', path: '/studio/echo', is_active: false, is_default: false, description: 'Coding and debugging' },
+  { name: 'null', path: '/studio/null', is_active: false, is_default: false, description: 'Reasoning and planning' }
 ]
 const skills = [
   { name: 'research', category: 'research', description: 'Collect and compare source references.', enabled: true, source: 'builtin', path: '/studio/skills/research/SKILL.md' },
@@ -64,11 +71,11 @@ const foreignMessages = {
 const jobs = [
   { id: 'studio-weekly', name: 'Weekly reading list', description: 'Summarize this week’s reading notes.', prompt: 'Collect the weekly reading notes.',
     schedule: { kind: 'cron', expr: '0 9 * * 1', display: 'Mondays at 9:00' }, schedule_display: 'Mondays at 9:00',
-    schedule_text: '0 9 * * 1', enabled: false, state: 'paused', profile: 'default', deliver: 'local', skills: [], next_run_at: null,
+    schedule_text: '0 9 * * 1', enabled: false, state: 'paused', profile: fixtureHomeProfile, deliver: 'local', skills: [], next_run_at: null,
     last_run_at: null, last_status: null, last_error: null, created_at: '2026-06-01T09:00:00Z' }
 ]
 export const demoSession = {
-  id: demoSessionRoute.slice(1), title: 'Design review', source: 'desktop', profile: 'default',
+  id: demoSessionRoute.slice(1), title: 'Design review', source: 'desktop', profile: fixtureHomeProfile,
   started_at: epoch, updated_at: epoch + 120, last_active: epoch + 120, message_count: 2,
   preview: 'Review the Desktop layout.', model: 'studio-model', cwd: '/studio/project', ended_at: null
 }
@@ -103,10 +110,13 @@ export function fixtureRest(request: DesktopRequest): unknown {
 
   if (path === '/api/status') return {
     status: 'ok', ready: true, gateway_running: true, version: '0.23.6', hermes_version: '0.23.6',
-    profile: request.profile || 'default', active_profile: request.profile || 'default',
-    model: model.default, provider: model.provider, configured: true, hermes_home: '/studio/default',
-    cwd: '/studio/project', config_path: '/studio/default/config.yaml', tools: [], platforms: {}
+    profile: request.profile || fixtureHomeProfile, active_profile: request.profile || fixtureHomeProfile,
+    model: model.default, provider: model.provider, configured: true, hermes_home: '/studio/fenko',
+    cwd: '/studio/project', config_path: '/studio/fenko/config.yaml', tools: [], platforms: {}
   }
+  if (path === '/api/fs/default-cwd') return { cwd: fixtureWorkspace }
+  if (path === '/api/fs/git-root' && url.searchParams.get('path') === fixtureWorkspace) return { root: null }
+  if (path === '/api/fs/list') return fixtureDirectory(url.searchParams.get('path') ?? '')
   if (path === '/api/config') return config
   if (path === '/api/config/defaults') return defaultConfig
   if (path === '/api/config/schema') return { fields }
@@ -115,7 +125,7 @@ export function fixtureRest(request: DesktopRequest): unknown {
     const blank = { sessions: [], total: 0, has_more: false }
     return { recents: { sessions, total: sessions.length, has_more: false }, cron: blank, messaging: blank }
   }
-  if (path === '/api/profiles') return { profiles, active: 'default', active_profile: 'default', default: 'default' }
+  if (path === '/api/profiles') return { profiles, active: 'default', active_profile: fixtureHomeProfile, default: 'default' }
   if (/^\/api\/profiles\/[^/]+\/soul$/.test(path)) return { content: '# Assistant\nUse the local Studio fixture.', exists: true, path: '/studio/SOUL.md' }
   if (path === '/api/skills') return skills
   if (path === '/api/skills/content') return { content: '# Fixture skill\nA sample document for inspecting the inherited Skills interface.', name: url.searchParams.get('name'), path: '/studio/SKILL.md' }

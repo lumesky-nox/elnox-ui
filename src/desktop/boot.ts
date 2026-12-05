@@ -1,7 +1,7 @@
 import { BROWSER_BRIDGE_STUBS } from 'studio:browser-stubs'
 import { $pendingModeApply } from 'studio:theme-request'
 import { installFrameEditor } from './frame-editor'
-import { catalogEntries, demoMessages, demoSession, fixtureRest, fixtureRpc } from './fixture-api'
+import { catalogEntries, demoMessages, demoSession, fixtureDirectory, fixtureHomeProfile, fixtureRest, fixtureRpc } from './fixture-api'
 import type { FixtureRpcParams } from './fixture-api'
 
 const platform = new URLSearchParams(location.search).get('studio-platform')
@@ -14,10 +14,10 @@ if (window.parent !== window && (platform === 'windows' || platform === 'macos' 
 const disconnect = () => undefined
 const subscribe = () => disconnect
 const unavailable = async () => ({ ok: false, supported: false, error: 'Unavailable in the Studio fixture.' })
-const bridgeProfile = { profile: 'default' }
+const bridgeProfile = { profile: fixtureHomeProfile }
 const windowState = { nativeOverlayWidth: 0, isFullscreen: false, isMaximized: false, windowButtonPosition: null }
 const config = { mode: 'local', profile: null, envOverride: false, remoteUrl: '', remoteTokenSet: false }
-const connection = (profile = 'default') => ({
+const connection = (profile = fixtureHomeProfile) => ({
   ...windowState, mode: 'local', connectionId: 'local', source: 'local', profile, token: '',
   baseUrl: location.origin, wsUrl: `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/__desktop/fixture-gateway`, logs: []
 })
@@ -139,6 +139,8 @@ Object.assign(window, {
     getVersion: async () => '0.23.6',
     getRecentLogs: async () => ({ lines: [], path: '' }),
     getPathForFile: () => '',
+    readDir: async (path: string) => fixtureDirectory(path),
+    gitRoot: async () => null,
     openExternal: unavailable,
     revealLogs: unavailable,
     cloud: { status: async () => ({ signedIn: false }), discover: async () => ({ agents: [] }), login: unavailable },

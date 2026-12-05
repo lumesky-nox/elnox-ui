@@ -6,7 +6,7 @@ export type FrameState = {
   theme: 'light' | 'dark'; platform: 'windows' | 'macos' | 'linux'; snapping: boolean
 }
 export type TextLayer = { original: string; removable: boolean; exportable: boolean }
-export type CanvasLayer = { id: string; label: string; destination?: string; kind: 'section' | 'control' | 'text'; text?: TextLayer }
+export type CanvasLayer = { id: string; label: string; destination?: string; kind: 'section' | 'control' | 'text'; text?: TextLayer; parent?: string; tag?: string; source?: boolean; instances?: number }
 
 export type FrameEvent =
   | { type: 'ready' }
@@ -15,6 +15,9 @@ export type FrameEvent =
   | { type: 'layers'; route: string; layers: CanvasLayer[] }
   | { type: 'text'; id: string; value: string }
   | { type: 'delete-text' }
+  | { type: 'clear-selection' }
+  | { type: 'layer-command'; id: string; command: 'parent' | 'reset' | 'hide' | 'remove' }
+  | { type: 'nudge'; dx: number; dy: number }
   | { type: 'select'; id: string; multi?: boolean }
   | { type: 'route'; route: string }
   | { type: 'reorder'; source: string; target: string; after: boolean }

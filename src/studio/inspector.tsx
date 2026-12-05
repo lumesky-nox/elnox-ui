@@ -1,4 +1,4 @@
-import type { TextLayer } from './protocol.ts'
+import type { CanvasLayer, TextLayer } from './protocol.ts'
 import { Eye, EyeOff, Lock, Unlock, RotateCcw, ChevronDown, Image } from 'lucide-react'
 import { useState } from 'react'
 import type { Design, LayerEdit, LayerStyle } from '../design.ts'
@@ -57,9 +57,9 @@ export function layerName(design: Design, id: string) {
     ?? canvasLayers.find(layer => layer.id === id)?.label ?? design.visuals.find(layer => layer.id === id)?.label ?? id
 }
 
-export function Inspector({ design, ids, route, renderedLabel, text, local, setLocal, onEdit, onReset, onTokens, onChooseIcon, onPosition }:
+export function Inspector({ design, ids, route, renderedLabel, text, layer, canEditIcon, local, setLocal, onEdit, onReset, onTokens, onChooseIcon, onPosition }:
 {
-  design: Design; ids: string[]; route: string; renderedLabel?: string; text?: TextLayer; local: boolean; setLocal: (value: boolean) => void;
+  design: Design; ids: string[]; route: string; renderedLabel?: string; text?: TextLayer; layer?: CanvasLayer; canEditIcon: boolean; local: boolean; setLocal: (value: boolean) => void;
   onEdit: (update: LayerEdit) => void; onReset: () => void; onTokens: (update: Partial<Design['tokens']>) => void;
   onChooseIcon: () => void; onPosition: (id: string, point: { x: number; y: number }) => void
 }) {
@@ -111,12 +111,18 @@ export function Inspector({ design, ids, route, renderedLabel, text, local, setL
         <div className="scope-select"><label htmlFor="scope">Apply to</label><select id="scope" value={local ? 'page' : 'shared'} onChange={event => setLocal(event.target.value === 'page')}>
           <option value="shared">All pages</option><option value="page">This page</option>
         </select></div>
-        {nav && <Section title="Content" open>
+        {(nav || canEditIcon) && <Section title="Content" open>
+          {(nav || layer?.source && !id.endsWith('.icon') && !id.endsWith('.label')) && <>
           <label className="field-row"><span>Display</span><select aria-label="Display" value={edit.display ?? 'both'}
             disabled={edit.locked} onChange={event => onEdit({ display: event.target.value as LayerEdit['display'] })}>
             <option value="both">Icon and text</option><option value="icon">Icon only</option><option value="text">Text only</option></select></label>
-          <label className="field-row"><span>Label</span><input aria-label="Label text" maxLength={120} value={edit.label ?? nav.label}
+          <label className="field-row"><span>Label</span><input aria-label="Label text" maxLength={120} value={edit.label ?? nav?.label ?? renderedLabel ?? ''}
             disabled={edit.locked} onChange={event => onEdit({ label: event.target.value })} /></label>
+          {!nav && <label className="field-row"><span>Icon position</span><select aria-label="Icon position" value={edit.iconPlacement ?? 'before'}
+            disabled={edit.locked} onChange={event => onEdit({ iconPlacement: event.target.value as 'before' | 'after' })}>
+            <option value="before">Before label</option><option value="after">After label</option>
+          </select></label>}
+          </>}
           <button className="choose-icon" type="button" onClick={onChooseIcon} disabled={edit.locked}>
             {edit.icon ? <SvgIcon icon={edit.icon.asset}/> : <Image size={16}/>}
             <span>{edit.icon?.name ?? 'Original icon'}</span><span className="muted">Browse</span>
@@ -165,15 +171,24 @@ export function Inspector({ design, ids, route, renderedLabel, text, local, setL
           <label className="field-row"><span>Text</span><input aria-label="Layer text" maxLength={120} value={edit.label ?? visual?.label ?? ''}
             disabled={edit.locked} onChange={event => onEdit({ label: event.target.value })}/></label>
         </Section>}
-        {visual && <Section title="Position" open><div className="field-grid">
+        {<Section title="Position" open><div className="field-grid">
           {(['x','y'] as const).map(axis => <label key={axis}><span>{axis.toUpperCase()}</span>
-            <input aria-label={axis.toUpperCase()} type="number" min={-1600} max={1600} value={visual[axis]} disabled={edit.locked}
+            <input aria-label={axis.toUpperCase()} type="number" min={-1600} max={1600} value={visual?.[axis] ?? edit[axis] ?? 0} disabled={edit.locked}
               onChange={event => {
                 const value = event.target.valueAsNumber
-                if (value >= -1600 && value <= 1600) onPosition(id, { x: visual.x, y: visual.y, [axis]: value })
+                if (value >= -1600 && value <= 1600) onPosition(id, { x: visual?.x ?? edit.x ?? 0, y: visual?.y ?? edit.y ?? 0, [axis]: value })
               }}/></label>)}
-        </div></Section>}
-        {Object.entries(fields).filter(([group]) => group !== 'States' || nav).map(([group, entries]) => <Section key={group} title={group} open={group === 'Layout'}>
+        </div>
+          <button type="button" className="reset-layer" disabled={edit.locked} onClick={() => onPosition(id, { x: 0, y: 0 })}>Reset position</button>
+          {!visual && ([['depth', 'Stack level'], ['order', 'Layout order']] as const).map(([key, title]) =>
+            <label className="field-row" key={key}><span>{title}</span><input type="number" min={-1600} max={1600}
+              aria-label={title} title={key === 'order' ? 'Order within a flex or grid parent' : undefined}
+              disabled={edit.locked} value={edit[key] ?? ''} onChange={event => {
+                const value = event.target.valueAsNumber
+                if (event.target.value === '' || Number.isInteger(value) && Math.abs(value) <= 1600) onEdit({ [key]: event.target.value === '' ? undefined : value })
+              }} /></label>)}
+        </Section>}
+        {Object.entries(fields).map(([group, entries]) => <Section key={group} title={group} open={group === 'Layout'}>
           <div className="field-grid">{entries.map(field => <label key={field.key}><span>{field.label}</span>
             {field.kind === 'select' ? <select aria-label={field.label} disabled={edit.locked} value={edit.style?.[field.key] ?? ''}
               onChange={event => updateStyle(field.key, event.target.value || undefined)}>
@@ -191,7 +206,12 @@ export function Inspector({ design, ids, route, renderedLabel, text, local, setL
             <div className="read-only"><span>Accessible name</span><code>{nav.label}</code></div>
             <div className="read-only"><span>Source</span><code>{id.startsWith('setting.') ? 'Settings overlay' : 'Desktop sidebar'}</code></div>
             <div className="read-only"><span>Source export</span><code>{id.startsWith('setting.') || local ? 'Portable design' : 'Shared sidebar patch'}</code></div></>
-            : <p className="muted">Presentation properties only.</p>}
+            : <p className="muted">{layer?.source && !local ? 'Source-backed visual edits. Original application actions are retained.' : 'Preview-only visual edits for this layer or scope.'}</p>}
+          {(layer?.instances ?? 1) > 1 && <p className="muted">This source renders {layer!.instances} visible instances. An edit applies to every instance.</p>}
+          {!visual && <label className="field-row"><span>Visibility</span><select aria-label="Layer visibility" value={edit.visibility ?? 'show'}
+            disabled={edit.locked} onChange={event => onEdit({ visibility: event.target.value as LayerEdit['visibility'], hidden: false })}>
+            <option value="show">Visible</option><option value="hide">Hide, keep space</option><option value="remove">Remove from layout</option>
+          </select></label>}
         </Section>
         <button type="button" className="reset-layer" onClick={onReset}><RotateCcw size={13}/> Reset selected</button>
       </>}

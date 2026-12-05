@@ -5,6 +5,7 @@ import type { TextLayer } from '../studio/protocol.ts'
 import { onFrame, readFrame } from './frame-state'
 
 const labels = new Map<string, TextLayer>()
+const copies = new Map<string, Set<TextLayer>>()
 const listeners = new Set<() => void>()
 export const textLayers = () => labels
 export function onTextLayers(listener: () => void) {
@@ -16,10 +17,19 @@ export function useCopyLayer(id?: string, original?: string, removable = false, 
   useLayoutEffect(() => {
     if (!id || original === undefined) return
     const entry = { original, removable, exportable }
+    const instances = copies.get(id) ?? new Set<TextLayer>()
+    copies.set(id, instances)
+    instances.add(entry)
     labels.set(id, entry)
     listeners.forEach(listener => listener())
     return () => {
-      if (labels.get(id) === entry) labels.delete(id)
+      instances.delete(entry)
+      const remaining = instances.values().next().value
+      if (remaining) labels.set(id, remaining)
+      else {
+        copies.delete(id)
+        labels.delete(id)
+      }
       listeners.forEach(listener => listener())
     }
   }, [id, original, removable, exportable])

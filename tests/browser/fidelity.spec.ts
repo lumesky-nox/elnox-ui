@@ -76,7 +76,7 @@ test('Layers opens inherited pages for editing, and a saved navigation override 
   await expect(canvas.getByText('Collect the weekly reading notes.', { exact: true })).toBeVisible()
 
   await page.getByRole('combobox', { name: 'Page', exact: true }).selectOption('/profiles')
-  await expect(canvas.getByText('3 profiles', { exact: true })).toBeVisible()
+  await expect(canvas.getByText('4 profiles', { exact: true })).toBeVisible()
   await expect(canvas.getByText(/^SOUL\.md$/i)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('studio-authentic-profiles.png'), animations: 'disabled' })
@@ -147,10 +147,12 @@ test('Showcase opens populated settings and the fixture history from audited dee
   await expect(canvas.locator('input[type="number"][value="2200"]')).toBeVisible()
   await expect(canvas.locator('input[type="number"][value="1400"]')).toBeVisible()
   const limit = canvas.locator('[data-tour="field-memory.memory_char_limit"]')
-  await expect(limit).toHaveAttribute('data-studio-layer', /^desktop\./)
-  await limit.locator('input').click()
+  await expect(limit).toHaveAttribute('data-studio-layer', /^surface\.field-/)
+  await limit.locator('input').click({ modifiers: ['Alt'] })
   await page.getByRole('spinbutton', { name: 'Padding', exact: true }).fill('12')
   await expect(limit).toHaveCSS('padding', '12px')
+  const profileBudget = canvas.locator('[data-tour="field-memory.user_char_limit"]')
+  await expect(profileBudget).not.toHaveCSS('padding', '12px')
 
   await openShowcase('Appearance → Theme')
   const theme = page.locator('details').filter({ has: page.locator('summary', { hasText: 'Appearance → Theme' }) })

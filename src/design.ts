@@ -61,7 +61,9 @@ export type LayerStyle = z.infer<typeof styleSchema>
 export const maxLayerText = 2000
 
 export const layerSchema = z.strictObject({
-  label: z.string().max(maxLayerText).optional(), textVisibility: z.enum(['show', 'hide', 'remove']).optional(), display: z.enum(['both', 'text', 'icon']).optional(),
+  x: pixel.optional(), y: pixel.optional(), order: pixel.optional(), depth: pixel.optional(),
+  visibility: z.enum(['show', 'hide', 'remove']).optional(), iconPlacement: z.enum(['before', 'after']).optional(),
+  label: z.string().max(maxLayerText).optional(), originalText: z.string().max(maxLayerText).optional(), textVisibility: z.enum(['show', 'hide', 'remove']).optional(), display: z.enum(['both', 'text', 'icon']).optional(),
   icon: iconChoiceSchema.optional(), iconWidth: dimension.optional(), iconHeight: dimension.optional(),
   iconColor: hex.optional(), iconRotation: z.number().min(-360).max(360).optional(),
   iconOpacity: z.number().min(0).max(1).optional(), iconStroke: z.number().min(0.25).max(12).optional(),
@@ -78,11 +80,11 @@ export type VisualLayer = z.infer<typeof visualSchema>
 const ids = new Set(canvasLayers.map(item => item.id as string))
 const layerId = z.string().refine(value => {
   const root = value.replace(/\.(label|icon)$/, '')
-  return Boolean(editorControl(root)) || ids.has(value) || /^visual\.[a-z0-9-]{1,70}$/.test(value) || /^(desktop|copy)\.[a-z0-9-]{1,70}$/.test(value)
+  return /^(?:source\.[a-f0-9]{16}|surface\.[a-z0-9-]{1,50})(?:\.(?:label|icon))?$/.test(value) || Boolean(editorControl(root)) || ids.has(value) || /^visual\.[a-z0-9-]{1,70}$/.test(value) || /^(desktop|copy)\.[a-z0-9-]{1,70}$/.test(value)
 }, 'Unknown layer')
 
-const v1 = z.strictObject({
-  schema: z.literal(1),
+const designSchema = z.strictObject({
+  schema: z.literal(2),
   baseline: z.literal(baseline),
   name: z.string().trim().min(1).max(80),
   tokens: z.strictObject({
@@ -99,17 +101,17 @@ const v1 = z.strictObject({
   visuals: z.array(visualSchema).max(100).refine(rows => new Set(rows.map(row => row.id)).size === rows.length),
   assets: z.record(identifier, iconChoiceSchema).refine(assets => Object.keys(assets).length <= 100)
 })
-export type Design = z.infer<typeof v1>
+export type Design = z.infer<typeof designSchema>
 export type IconChoice = z.infer<typeof iconChoiceSchema>
 export function initialDesign(name = 'Desktop baseline'): Design {
-  return { schema: 1, baseline, name, tokens: {}, order: [...navIds], layers: {}, pageLayers: {}, visuals: [], assets: {} }
+  return { schema: 2, baseline, name, tokens: {}, order: [...navIds], layers: {}, pageLayers: {}, visuals: [], assets: {} }
 }
 export function parseDesign(value: unknown): Design {
   // Schema 0 was the initial Studio sketch without local layer overrides or reusable assets.
-  if (typeof value === 'object' && value !== null && 'schema' in value && value.schema === 0) {
-    return v1.parse({ pageLayers: {}, assets: {}, ...value, schema: 1 })
+  if (typeof value === 'object' && value !== null && 'schema' in value && (value.schema === 0 || value.schema === 1)) {
+    return designSchema.parse({ pageLayers: {}, assets: {}, ...value, schema: 2 })
   }
-  return v1.parse(value)
+  return designSchema.parse(value)
 }
 
 export function layerFor(design: Design, id: string, route: string): LayerEdit {

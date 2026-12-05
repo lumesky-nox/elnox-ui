@@ -98,6 +98,8 @@ function Studio() {
   const [expanded, setExpanded] = useState<string[]>(['nav.capabilities'])
   const [dragging, setDragging] = useState('')
   const [fit, setFit] = useState(1)
+  const [zoom, setZoom] = useState<'fit' | 'actual'>('fit')
+  const scale = zoom === 'fit' ? fit : 1
   const frame = useRef<HTMLIFrameElement>(null)
   const frameArea = useRef<HTMLDivElement>(null)
   const importInput = useRef<HTMLInputElement>(null)
@@ -119,11 +121,12 @@ function Studio() {
   const position = useCallback((id: string, point: { x: number; y: number }) => {
     change(current => {
       const visual = current.visuals.find(item => item.id === id)
-      if (!visual || current.layers[id]?.locked) return current
+      if (layerFor(current, id, route).locked) return current
+      if (!visual) return writeLayer(current, id, { x: boundedPosition(point.x), y: boundedPosition(point.y) }, local ? route : undefined)
       return { ...current, visuals: current.visuals.map(item => (item.id === id || visual.group && item.group === visual.group) && !current.layers[item.id]?.locked
         ? { ...item, x: boundedPosition(point.x + item.x - visual.x), y: boundedPosition(point.y + item.y - visual.y) } : item) }
     })
-  }, [change])
+  }, [change, route, local])
 
   const load = useCallback(async (id: string, recover: boolean) => {
     const result = await request<Stored>(`designs/${id}`)
@@ -199,7 +202,15 @@ function Studio() {
   }, [persist])
 
   const pageLayers = rendered.route === route ? rendered.layers : []
-  const activeLayer = pageLayers.find(layer => layer.id === selected[0])
+  const byLayer = new Map(pageLayers.map(layer => [layer.id, layer]))
+  const activeLayer = byLayer.get(selected[0])
+  const ancestors: CanvasLayer[] = []
+  for (let layer = activeLayer; layer && !ancestors.includes(layer); layer = byLayer.get(layer.parent ?? '')) ancestors.unshift(layer)
+  const contentIds = new Set(pageLayers.filter(layer => layer.text || layer.id.endsWith('.icon')).map(layer => layer.id.slice(0, layer.id.lastIndexOf('.'))))
+  const iconTarget = (id: string) => {
+    const parent = id.replace(/\.(icon|label)$/, '')
+    return editorControl(parent) || contentIds.has(parent) ? (id.startsWith('source.') || id.startsWith('surface.')) && id.endsWith('.icon') ? id : parent : undefined
+  }
   const editText = useCallback((id: string, update: LayerEdit) => {
     change(current => layerFor(current, id, route).locked ? current
       : writeLayer(current, id, update, local ? route : undefined))
@@ -231,9 +242,30 @@ function Studio() {
       }
       if (mode !== 'edit') return
       if (data.type === 'delete-text') deleteText()
+      if (data.type === 'clear-selection') setSelected([])
+      if (data.type === 'layer-command') {
+        const layer = rendered.layers.find(item => item.id === data.id)
+        if (data.command === 'parent' && layer?.parent) pick(layer.parent)
+        if (data.command === 'reset') change(current => resetLayer(current, data.id, local ? route : undefined))
+        if (data.command === 'hide' || data.command === 'remove') editText(data.id, { visibility: data.command })
+      }
+      if (data.type === 'nudge') {
+        change(current => selected.reduce((draft, id) => {
+          const layer = layerFor(draft, id, route)
+          if (layer.locked) return draft
+          const move = (point: { x?: number; y?: number }) => ({
+            x: boundedPosition((point.x ?? 0) + data.dx), y: boundedPosition((point.y ?? 0) + data.dy)
+          })
+          const visual = draft.visuals.find(item => item.id === id)
+          return visual ? { ...draft, visuals: draft.visuals.map(item => item.id === id ? { ...item, ...move(item) } : item) }
+            : writeLayer(draft, id, move(layer), local ? route : undefined)
+        }, current))
+      }
       if (data.type === 'text' && typeof data.value === 'string' && data.value.length <= maxLayerText &&
         rendered.route === route && rendered.layers.some(layer => layer.id === data.id && layer.text)) {
-        editText(data.id, { label: data.value, textVisibility: 'show' })
+        const binding = rendered.layers.find(layer => layer.id === data.id)?.text
+        editText(data.id, { label: data.value, textVisibility: 'show',
+          ...(/^(surface|source)\./.test(data.id) && binding ? { originalText: binding.original } : {}) })
       }
       if (data.type === 'select') pick(data.id, data.multi)
       if (data.type === 'notice') notify(data.message, true)
@@ -244,7 +276,7 @@ function Studio() {
     }
     addEventListener('message', receive)
     return () => removeEventListener('message', receive)
-  }, [publishFrame, mode, design, route, local, handleCommand, navigate, pick, notify, change, position, rendered, editText, deleteText])
+  }, [publishFrame, mode, design, route, local, handleCommand, navigate, pick, notify, change, position, rendered, selected, editText, deleteText])
 
   useEffect(() => {
     const keyboard = (event: KeyboardEvent) => {
@@ -281,11 +313,14 @@ function Studio() {
   const editSelected = (update: LayerEdit) => change(current => selected.reduce((result, id) => {
     const locked = layerFor(result, id, route).locked
     if (locked && update.locked !== false) return result
-    return writeLayer(result, id, update, local ? route : undefined)
+    const layer = rendered.layers.find(entry => entry.id === id)
+    const copy = layer?.text ?? rendered.layers.find(entry => entry.id === id + '.label')?.text
+    const originalText = update.label !== undefined && layer?.source && copy ? copy.original : undefined
+    return writeLayer(result, id, originalText ? { ...update, originalText } : update, local ? route : undefined)
   }, current))
   const applyIcon = (icon: IconChoice) => {
-    const parents = [...new Set(selected.map(id => id.replace(/\.(icon|label)$/, '')).filter(id => editorControl(id)))]
-    if (!parents.length) { notify('Select a Desktop or Settings navigation row before applying an icon.', true); return }
+    const parents = [...new Set(selected.map(iconTarget).filter(id => id !== undefined))]
+    if (!parents.length) { notify('Select a source-bound control, label or icon before applying an icon.', true); return }
     change(current => parents.reduce((result, id) => layerFor(result, id, route).locked ? result
       : writeLayer(result, id, { icon, ...(layerFor(result, id, route).display === 'text' ? { display: 'both' as const } : {}) }, local ? route : undefined), current))
     notify(`Applied ${icon.name}.`)
@@ -302,7 +337,7 @@ function Studio() {
   const canGroup = selected.length > 1 && selected.every(id => design.visuals.some(visual => visual.id === id))
   function groupVisuals(remove = false) {
     if (!canGroup && !remove) { notify('Group two or more visual layers.', true); return }
-    const value = remove ? undefined : crypto.randomUUID()
+    const value = remove ? undefined : 'group-' + crypto.randomUUID()
     change(current => ({ ...current, visuals: current.visuals.map(row => selected.includes(row.id) ? { ...row, group: value } : row) }))
   }
   function distribute(axis: 'x' | 'y', align = false) {
@@ -382,6 +417,22 @@ function Studio() {
     </div>
   }
 
+  const authored = pageLayers.filter(layer => /^(desktop|copy|source|surface)\./.test(layer.id))
+  const authoredTree = new Map<string, CanvasLayer[]>()
+  const authoredIds = new Set(authored.map(layer => layer.id))
+  for (const layer of authored) {
+    const parent = !layer.destination && !layer.id.startsWith('copy.') && authoredIds.has(layer.parent ?? '') ? layer.parent! : ''
+    authoredTree.set(parent, [...authoredTree.get(parent) ?? [], layer])
+  }
+  function branch(parent = '', depth = 1): ReactNode {
+    return authoredTree.get(parent)?.map(layer => {
+      const children = authoredTree.has(layer.id)
+      return <div key={layer.id}>{treeRow(layer.id, depth, children)}
+        {children && (expanded.includes(layer.id) || search || ancestors.some(item => item.id === layer.id && item !== activeLayer))
+          && branch(layer.id, Math.min(depth + 1, 7))}</div>
+    })
+  }
+
   const currentPage = routes.find(entry => entry.path === routePath(route))
   const title = currentPage?.label ?? 'Chat'
   const originLink = `https://github.com/lumesky-nox/elnox-lab/blob/${baseline}/${navSource}`
@@ -428,6 +479,10 @@ function Studio() {
               <button onClick={() => setMode('edit')}>Edit Element</button>
               {pageDestination && <button onClick={() => openForEditing(pageDestination)}>Open Page for Editing</button>}
             </div>}
+            {ancestors.length > 0 && <nav className="selection-tools" aria-label="Selection breadcrumbs">
+              {ancestors.map(layer => <button type="button" key={layer.id} data-layer-id={layer.id} aria-current={layer === activeLayer ? 'true' : undefined}
+                onClick={() => pick(layer.id)}>{layer.label}</button>)}
+            </nav>}
             <div className="tree-group">
               <div className="tree-group-title"><Layers size={13}/> Application</div>
               <div className="tree-subtitle">Sidebar navigation</div>
@@ -440,9 +495,8 @@ function Studio() {
               {routePath(route) === '/settings' && <><div className="tree-subtitle">Settings navigation</div>
                 {settingsNavigation.map(item => <div key={item.id}>{treeRow(item.id, 1, true)}
                   {expanded.includes(item.id) && <>{treeRow(`${item.id}.icon`, 2)}{treeRow(`${item.id}.label`, 2)}</>}</div>)}</>}
-              {!prototype && pageLayers.some(layer => layer.id.startsWith('desktop.') || layer.id.startsWith('copy.')) && <>
-                <div className="tree-subtitle">Rendered page</div>
-                {pageLayers.filter(layer => layer.id.startsWith('desktop.') || layer.id.startsWith('copy.')).map(layer => treeRow(layer.id, layer.kind === 'section' ? 1 : 2))}
+              {!prototype && authored.length > 0 && <>
+                <div className="tree-subtitle">Rendered page</div>{branch()}
               </>}
               {design.visuals.length > 0 && <><div className="tree-subtitle">Visual layers</div>
                 {design.visuals.map(row => treeRow(row.id, row.group ? 2 : 1))}</>}
@@ -494,21 +548,28 @@ function Studio() {
               {Object.entries(fixtureOptions).map(([id, value]) => <option value={id} key={id} disabled={!prototype && id !== 'empty' && id !== 'populated'}>{value}</option>)}</select>
             <select aria-label="Window size" value={size} onChange={event => setSize(event.target.value as keyof typeof sizes)}>
               {Object.keys(sizes).map(preset => <option key={preset}>{preset}</option>)}</select>
+            <select aria-label="Canvas zoom" value={zoom} onChange={event => setZoom(event.target.value as 'fit' | 'actual')}>
+              <option value="fit">Fit to screen</option><option value="actual">100%</option>
+            </select>
+            <IconButton label="Fullscreen canvas" onClick={() => {
+              if (document.fullscreenElement) void document.exitFullscreen()
+              else void frameArea.current?.requestFullscreen().catch(() => notify('Fullscreen is unavailable in this host.', true))
+            }}><PanelTop size={15}/></IconButton>
             <select aria-label="Platform preview" value={platform} title={prototype ? undefined : 'Switching platforms restarts the disposable preview.'} onChange={event => setPlatform(event.target.value as FrameState['platform'])}>
               <option value="windows">Windows</option><option value="macos">macOS</option><option value="linux">Linux</option></select>
             <IconButton label={theme === 'light' ? 'Dark canvas theme' : 'Light canvas theme'} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>
               {theme === 'light' ? <Moon size={15}/> : <Sun size={15}/>}</IconButton>
           </div>
         </div>
-        <div ref={frameArea} className="canvas-area">
+        <div ref={frameArea} className={`canvas-area ${zoom === 'actual' ? 'actual-size' : ''}`}>
           {showLiveStatus && <section className="preview-admission" aria-label="Live Desktop Preview status">
             <h2>Live Desktop Preview is gated</h2>
             <p>Windows needs the inherited renderer admitted to the ownership-bound gateway and preload. The verified Windows window probe currently uses the restricted renderer contract.</p>
             <button type="button" onClick={() => setShowLiveStatus(false)}>Return to Fixture Preview</button>
           </section>}
-          <div className="canvas-frame" hidden={showLiveStatus} style={{ width: width * fit, height: height * fit }}>
+          <div className="canvas-frame" hidden={showLiveStatus} style={{ width: width * scale, height: height * scale }}>
             <iframe title="Inherited Desktop preview" src={prototype ? './canvas.html' : `/__desktop/index.html?studio-platform=${platform}`} ref={frame} onLoad={publishFrame}
-              style={{ width, height, transform: `scale(${fit})` }} />
+              style={{ width, height, transform: `scale(${scale})` }} />
           </div>
         </div>
         <div className="canvas-status">
@@ -520,7 +581,7 @@ function Studio() {
           <span>{width} × {height} · {Math.round(fit * 100)}%</span>
         </div>
       </main>
-      <Inspector design={design} ids={selected} route={route} renderedLabel={activeLayer?.label} text={activeLayer?.text} local={local} setLocal={setLocal} onEdit={editSelected}
+      <Inspector design={design} ids={selected} route={route} renderedLabel={activeLayer?.label} text={activeLayer?.text} layer={activeLayer} canEditIcon={Boolean(iconTarget(selected[0] ?? ''))} local={local} setLocal={setLocal} onEdit={editSelected}
         onReset={() => change(current => selected.reduce((result, id) => resetLayer(result, id, local ? route : undefined), current))}
         onTokens={tokens => change(current => ({ ...current, tokens: { ...current.tokens, ...tokens } }))}
         onChooseIcon={() => setPanel('assets')} onPosition={position}/>
@@ -549,7 +610,7 @@ function Studio() {
           try { await load(project.id, true); setDialog(null) } catch (error) { notify((error as Error).message, true) }
         }}><strong>{project.name}</strong><span>Revision {project.number}</span></button>)}</div>}
       {dialog === 'export' && <div className="export-actions">
-        <p>Download a portable design. Source patches cover supported shared sidebar edits and source-backed text. Preview-only changes are listed by the exporter.</p>
+        <p>Download a portable design. Source patches include supported shared edits on inherited components, including layout, icons and text. Preview-only changes are listed by the exporter.</p>
         <button className="primary-button" onClick={() => saveFile('elnox-design.json', design)}><ArrowDownToLine size={15}/> Download design JSON</button>
         {recoveryCopy && <button onClick={() => saveFile('elnox-recovery-draft.json', recoveryCopy)}>Download older recovery draft</button>}
         <button onClick={() => importInput.current?.click()}>Import a design file</button>
