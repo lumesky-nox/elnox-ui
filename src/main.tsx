@@ -5,7 +5,7 @@ import {
   ArrowDown, ArrowDownToLine, ArrowUp, ChevronRight, Circle, Copy, Eye, EyeOff, FolderOpen, History as HistoryIcon,
   Layers, Lock, Monitor, Moon, MousePointer2, PanelTop, Play, Plus, Redo2, Save, Search, Sun, Undo2, X
 } from 'lucide-react'
-import { designFingerprint, edit, initialDesign, layerFor, parseDesign, reorderNavigation, resetLayer, step, writeLayer } from './design.ts'
+import { designFingerprint, edit, initialDesign, layerFor, maxLayerText, parseDesign, reorderNavigation, resetLayer, step, writeLayer } from './design.ts'
 import type { Design, History, IconChoice, LayerEdit, VisualLayer } from './design.ts'
 import { baseline, canvasLayers, editorControl, fixtureOptions, navById, navSource, settingsNavigation } from './registry.ts'
 import type { Scene } from './registry.ts'
@@ -80,6 +80,8 @@ function Studio() {
   const [route, setRoute] = useState('/')
   const [rendered, setRendered] = useState<{ route: string; layers: CanvasLayer[] }>({ route: '/', layers: [] })
   const [mode, setMode] = useState<Mode>('edit')
+  const [showLiveStatus, setShowLiveStatus] = useState(false)
+  const [desktopLayout, setDesktopLayout] = useState<Extract<FrameEvent, { type: 'desktop-layout' }>>()
   const [size, setSize] = useState<keyof typeof sizes>('Normal')
   const [theme, setTheme] = useState<'light' | 'dark'>('light')
   const [platform, setPlatform] = useState<FrameState['platform']>(() => {
@@ -193,6 +195,20 @@ function Studio() {
     if (command === 'edit') setMode('edit')
   }, [persist])
 
+  const pageLayers = rendered.route === route ? rendered.layers : []
+  const activeLayer = pageLayers.find(layer => layer.id === selected[0])
+  const editText = useCallback((id: string, update: LayerEdit) => {
+    change(current => layerFor(current, id, route).locked ? current
+      : writeLayer(current, id, update, local ? route : undefined))
+  }, [change, local, route])
+  const deleteText = useCallback(() => {
+    const id = selected[0]
+    const metadata = rendered.route === route && rendered.layers.find(layer => layer.id === id)?.text
+    if (!metadata || selected.length !== 1) return false
+    editText(id, { textVisibility: metadata.removable ? 'remove' : 'hide' })
+    return true
+  }, [selected, rendered, route, editText])
+
   const publishFrame = useCallback(() => {
     frame.current?.contentWindow?.postMessage({ type: 'frame', value: { design, route, mode, selected, scene, theme, platform, snapping } satisfies FrameState }, location.origin)
   }, [design, route, mode, selected, scene, theme, platform, snapping])
@@ -203,9 +219,15 @@ function Studio() {
       const data = event.data
       if (data.type === 'ready') publishFrame()
       if (data.type === 'shortcut') handleCommand(data.command)
+      if (data.type === 'desktop-layout') setDesktopLayout(data)
       if (data.type === 'layers') setRendered({ route: data.route, layers: data.layers })
       if ((data.type === 'route' || data.type === 'route-changed') && mode === 'preview') navigate(data.route)
       if (mode !== 'edit') return
+      if (data.type === 'delete-text') deleteText()
+      if (data.type === 'text' && typeof data.value === 'string' && data.value.length <= maxLayerText &&
+        rendered.route === route && rendered.layers.some(layer => layer.id === data.id && layer.text)) {
+        editText(data.id, { label: data.value, textVisibility: 'show' })
+      }
       if (data.type === 'select') pick(data.id, data.multi)
       if (data.type === 'notice') notify(data.message, true)
       if (data.type === 'position') position(data.id, data)
@@ -215,13 +237,14 @@ function Studio() {
     }
     addEventListener('message', receive)
     return () => removeEventListener('message', receive)
-  }, [publishFrame, mode, design, route, local, handleCommand, navigate, pick, notify, change, position])
+  }, [publishFrame, mode, design, route, local, handleCommand, navigate, pick, notify, change, position, rendered, editText, deleteText])
 
   useEffect(() => {
     const keyboard = (event: KeyboardEvent) => {
       const writing = event.target instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName)
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); handleCommand('save'); return }
       if (writing || dialog) return
+      if (mode === 'edit' && ['Delete', 'Backspace'].includes(event.key) && deleteText()) event.preventDefault()
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
         event.preventDefault(); handleCommand(event.shiftKey ? 'redo' : 'undo')
       }
@@ -237,7 +260,7 @@ function Studio() {
     }
     addEventListener('keydown', keyboard)
     return () => removeEventListener('keydown', keyboard)
-  }, [handleCommand, design.visuals, selected, mode, dialog, position])
+  }, [handleCommand, design.visuals, selected, mode, dialog, position, deleteText])
 
   useEffect(() => {
     const target = frameArea.current
@@ -312,8 +335,6 @@ function Studio() {
     catch (error) { notify((error as Error).message, true) }
   }
 
-  const pageLayers = rendered.route === route ? rendered.layers : []
-  const activeLayer = pageLayers.find(layer => layer.id === selected[0])
   const pageDestination = editorControl(selected[0]?.replace(/\.(icon|label)$/, '') ?? '')?.route ?? activeLayer?.destination
   const openForEditing = (next: string) => {
     navigate(next)
@@ -390,7 +411,7 @@ function Studio() {
               <IconButton label="Move up" onClick={() => shiftRow(-1)}><ArrowUp size={14}/></IconButton>
               <IconButton label="Move down" onClick={() => shiftRow(1)}><ArrowDown size={14}/></IconButton>
               <IconButton label="Duplicate visual layer" onClick={duplicate}><Copy size={14}/></IconButton>
-              <IconButton label="Remove visual layer" onClick={removeVisual}><X size={14}/></IconButton>
+              <IconButton label={activeLayer?.text ? "Delete selected text" : "Remove visual layer"} onClick={() => { if (!deleteText()) removeVisual() }}><X size={14}/></IconButton>
               <select aria-label="Add visual component" value="" onChange={event => {
                 if (event.target.value) newVisual(event.target.value as VisualLayer['kind'])
               }}><option value="">Add layer</option>{['text','badge','card','divider','empty','loading','panel'].map(kind => <option key={kind}>{kind}</option>)}</select>
@@ -412,9 +433,9 @@ function Studio() {
               {routePath(route) === '/settings' && <><div className="tree-subtitle">Settings navigation</div>
                 {settingsNavigation.map(item => <div key={item.id}>{treeRow(item.id, 1, true)}
                   {expanded.includes(item.id) && <>{treeRow(`${item.id}.icon`, 2)}{treeRow(`${item.id}.label`, 2)}</>}</div>)}</>}
-              {!prototype && pageLayers.some(layer => layer.id.startsWith('desktop.')) && <>
+              {!prototype && pageLayers.some(layer => layer.id.startsWith('desktop.') || layer.id.startsWith('copy.')) && <>
                 <div className="tree-subtitle">Rendered page</div>
-                {pageLayers.filter(layer => layer.id.startsWith('desktop.')).map(layer => treeRow(layer.id, layer.kind === 'section' ? 1 : 2))}
+                {pageLayers.filter(layer => layer.id.startsWith('desktop.') || layer.id.startsWith('copy.')).map(layer => treeRow(layer.id, layer.kind === 'section' ? 1 : 2))}
               </>}
               {design.visuals.length > 0 && <><div className="tree-subtitle">Visual layers</div>
                 {design.visuals.map(row => treeRow(row.id, row.group ? 2 : 1))}</>}
@@ -459,6 +480,9 @@ function Studio() {
         <div className="canvas-bar">
           <div className="canvas-title"><Monitor size={15}/><strong>{title}</strong><span>{prototype ? 'Prototype fixture' : 'Pinned Desktop · fixture data'}</span></div>
           <div className="canvas-actions">
+            {!prototype && <select aria-label="Preview backend" value={showLiveStatus ? 'live' : 'fixture'} onChange={event => setShowLiveStatus(event.target.value === 'live')}>
+              <option value="fixture">Fixture Preview</option><option value="live">Live Desktop Preview</option>
+            </select>}
             <select aria-label="Fixture state" value={scene} onChange={event => setScene(event.target.value as Scene)}>
               {Object.entries(fixtureOptions).map(([id, value]) => <option value={id} key={id} disabled={!prototype && id !== 'empty' && id !== 'populated'}>{value}</option>)}</select>
             <select aria-label="Window size" value={size} onChange={event => setSize(event.target.value as keyof typeof sizes)}>
@@ -470,7 +494,12 @@ function Studio() {
           </div>
         </div>
         <div ref={frameArea} className="canvas-area">
-          <div className="canvas-frame" style={{ width: width * fit, height: height * fit }}>
+          {showLiveStatus && <section className="preview-admission" aria-label="Live Desktop Preview status">
+            <h2>Live Desktop Preview is gated</h2>
+            <p>Windows needs the inherited renderer admitted to the ownership-bound gateway and preload. The verified Windows window probe currently uses the restricted renderer contract.</p>
+            <button type="button" onClick={() => setShowLiveStatus(false)}>Return to Fixture Preview</button>
+          </section>}
+          <div className="canvas-frame" hidden={showLiveStatus} style={{ width: width * fit, height: height * fit }}>
             <iframe title="Inherited Desktop preview" src={prototype ? './canvas.html' : `/__desktop/index.html?studio-platform=${platform}`} ref={frame} onLoad={publishFrame}
               style={{ width, height, transform: `scale(${fit})` }} />
           </div>
@@ -478,11 +507,13 @@ function Studio() {
         <div className="canvas-status">
           <span><i data-dirty={dirty || undefined}/>{dirty ? 'Unsaved changes' : stored ? stored.revisions.at(-1)!.number === 0 ? 'Original template' : 'Saved local design' : 'Loading design'}{stored ? ` · Rev ${stored.revisions.at(-1)!.number}` : ''}</span>
           <span className={error ? 'status-error' : ''} role={error ? 'alert' : 'status'}>{error || status}</span>
+          {desktopLayout && !showLiveStatus && <span data-layout-revision={desktopLayout.revision} title="Inherited Desktop layout settings">
+            {desktopLayout.editing ? 'Editing Desktop layout' : `Desktop layout · ${desktopLayout.preset}`}</span>}
           <label><input type="checkbox" checked={snapping} onChange={event => setSnapping(event.target.checked)}/> Snap</label>
           <span>{width} × {height} · {Math.round(fit * 100)}%</span>
         </div>
       </main>
-      <Inspector design={design} ids={selected} route={route} renderedLabel={activeLayer?.label} local={local} setLocal={setLocal} onEdit={editSelected}
+      <Inspector design={design} ids={selected} route={route} renderedLabel={activeLayer?.label} text={activeLayer?.text} local={local} setLocal={setLocal} onEdit={editSelected}
         onReset={() => change(current => selected.reduce((result, id) => resetLayer(result, id, local ? route : undefined), current))}
         onTokens={tokens => change(current => ({ ...current, tokens: { ...current.tokens, ...tokens } }))}
         onChooseIcon={() => setPanel('assets')} onPosition={position}/>
@@ -511,7 +542,7 @@ function Studio() {
           try { await load(project.id, true); setDialog(null) } catch (error) { notify((error as Error).message, true) }
         }}><strong>{project.name}</strong><span>Revision {project.number}</span></button>)}</div>}
       {dialog === 'export' && <div className="export-actions">
-        <p>Download a portable design. Source patches cover supported shared sidebar edits. Settings, page overrides and visual layers stay in the design file.</p>
+        <p>Download a portable design. Source patches cover supported shared sidebar edits and source-backed text. Preview-only changes are listed by the exporter.</p>
         <button className="primary-button" onClick={() => saveFile('elnox-design.json', design)}><ArrowDownToLine size={15}/> Download design JSON</button>
         {recoveryCopy && <button onClick={() => saveFile('elnox-recovery-draft.json', recoveryCopy)}>Download older recovery draft</button>}
         <button onClick={() => importInput.current?.click()}>Import a design file</button>

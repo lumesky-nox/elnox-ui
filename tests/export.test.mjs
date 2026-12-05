@@ -36,4 +36,28 @@ test('limits the disk service to approved loopback origins', () => {
   assert.equal(allows('POST', { host: '127.0.0.1:5173' }), false)
   assert.equal(allows('POST', { host: '127.0.0.1:5173', origin: 'https://another.example' }), false)
   assert.equal(allows('GET', { host: 'studio.example' }), false)
+  const host = 'studio.example'
+  const preview = `https://${host}`
+  assert.equal(requestAllowed({ method: 'POST', headers: { host, origin: preview } }, preview), true)
+  assert.equal(requestAllowed({ method: 'POST', headers: { host, origin: 'http://studio.example' } }, preview), false)
+  assert.equal(requestAllowed({ method: 'GET', headers: { host, 'sec-fetch-site': 'cross-site' } }, preview), false)
+})
+
+test('exports shared source copy while refusing drift and unsafe element removal', async () => {
+  const { copyBindings, exportCopy } = await import('../scripts/copy-bindings.mjs')
+  const description = copyBindings.find(item => item.id === 'copy.catalog-description')
+  const heading = copyBindings.find(item => item.id === 'copy.catalog-discover')
+  let design = writeLayer(initialDesign(), description.id, { textVisibility: 'remove' })
+  design = writeLayer(design, heading.id, { label: '', textVisibility: 'remove' })
+  design = writeLayer(design, 'nav.capabilities.label', { label: 'Find skills', textVisibility: 'hide' })
+  const plan = planDesign(design)
+  const original = `<section>${heading.anchor}${description.anchor}</section>`
+  const patch = exportCopy(original, [heading, description], plan.copies)
+
+  assert.ok(patch.includes('(<h2 >{""}</h2>)'))
+  assert.ok(patch.includes('? (null)'))
+  assert.equal(plan.edits.capabilities.label, 'Find skills')
+  assert.equal(plan.edits.capabilities.hideLabel, true)
+  assert.ok(plan.previewOnly.includes('copy.catalog-discover.textVisibility'))
+  assert.throws(() => exportCopy('<p>Drifted anchor</p>', [description], plan.copies), /anchor changed/)
 })

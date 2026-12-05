@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { layerFor } from '../design.ts'
 import { navById, settingsNavigation } from '../registry.ts'
 import { SvgIcon } from '../studio/icons.tsx'
+import { useCopyLayer } from './copy-bindings'
 import { onFrame, readFrame } from './frame-state'
 
 export function useStudioNavigation<T extends { id: string }>(items: T[]) {
@@ -21,6 +22,7 @@ export function studioSettingsId(id?: string) {
 
 export function StudioRowContents({ id, label, icon, children }: { id?: string; label: string; icon: ReactNode; children: ReactNode }) {
   const frame = useSyncExternalStore(onFrame, readFrame, readFrame)
+  useCopyLayer(id ? `${id}.label` : undefined, label, false, Boolean(id?.startsWith('nav.')))
   if (!id || !frame) return <>{icon}{children}</>
   const edit = layerFor(frame.design, id, frame.route)
   const iconEdit = layerFor(frame.design, `${id}.icon`, frame.route)
@@ -30,7 +32,7 @@ export function StudioRowContents({ id, label, icon, children }: { id?: string; 
   const iconEdited = edit.icon || edit.iconWidth !== undefined || edit.iconHeight !== undefined || edit.iconColor ||
     edit.iconRotation !== undefined || edit.iconOpacity !== undefined || edit.iconPadding !== undefined ||
     edit.iconMargin !== undefined || iconEdit.hidden || Object.keys(iconEdit.style ?? {}).length || themeSize !== undefined
-  const labelEdited = edit.label !== undefined || labelEdit.label !== undefined || labelEdit.hidden ||
+  const labelEdited = edit.label !== undefined || labelEdit.label !== undefined || labelEdit.hidden || labelEdit.textVisibility === 'hide' ||
     Object.keys(labelEdit.style ?? {}).length
   const iconStyle: CSSProperties = {
     width: edit.iconWidth ?? themeSize ?? 16, height: edit.iconHeight ?? themeSize ?? 16,
@@ -44,7 +46,7 @@ export function StudioRowContents({ id, label, icon, children }: { id?: string; 
         {edit.icon ? <SvgIcon icon={edit.icon.asset} strokeWidth={edit.iconStroke} style={{ width: '100%', height: '100%' }}/> : icon}
       </span> : icon)}
     {edit.display !== 'icon' && !labelEdit.hidden && (labelEdited
-      ? <span className="min-w-0 truncate" data-studio-layer={`${id}.label`}>{labelEdit.label ?? edit.label ?? label}</span> : children)}
+      ? <span className="min-w-0 truncate" data-studio-layer={`${id}.label`} style={{ opacity: labelEdit.textVisibility === 'hide' ? 0 : undefined, whiteSpace: 'pre-wrap' }}>{labelEdit.label ?? edit.label ?? label}</span> : children)}
   </>
 }
 
@@ -53,7 +55,7 @@ export function useStudioAriaName(id: string | undefined, original: string) {
   if (!id || !frame) return undefined
   const edit = layerFor(frame.design, id, frame.route)
   const label = layerFor(frame.design, `${id}.label`, frame.route)
-  return edit.display === 'icon' || edit.label !== undefined || label.label !== undefined || label.hidden ? original : undefined
+  return edit.display === 'icon' || edit.label !== undefined || label.label !== undefined || label.hidden || label.textVisibility === 'hide' ? original : undefined
 }
 
 export function useStudioNavNames(items: { id: string; label: string }[], copy: Record<string, string>) {
@@ -63,7 +65,7 @@ export function useStudioNavNames(items: { id: string; label: string }[], copy: 
   for (const item of items) {
     const edit = layerFor(frame.design, `nav.${item.id}`, frame.route)
     const label = layerFor(frame.design, `nav.${item.id}.label`, frame.route)
-    if (edit.display === 'icon' || edit.label !== undefined || label.label !== undefined || label.hidden) {
+    if (edit.display === 'icon' || edit.label !== undefined || label.label !== undefined || label.hidden || label.textVisibility === 'hide') {
       names[item.id] = copy[item.id] ?? item.label
     }
   }

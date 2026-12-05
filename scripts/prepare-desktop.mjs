@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import tailwind from '@tailwindcss/vite'
 import { build } from 'vite'
+import { copyBindings, prepareCopy } from './copy-bindings.mjs'
 import { baseline } from '../src/registry.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -31,10 +32,17 @@ const shimPlugin = {
   transform(code, id) {
     if (resolve(id) === entry) return `import ${JSON.stringify(fixture)}\n${code}`
     const path = sourcePath(id)
+    const bindings = copyBindings.filter(binding => binding.file === `apps/desktop/${path}`)
+    if (bindings.length) return prepareCopy(code, bindings, resolve(root, 'src/desktop/copy-bindings.tsx'))
     const source = JSON.stringify(resolve(root, 'src/desktop/row-bindings.tsx'))
     function replaceOnce(text, previous, next) {
       if (text.split(previous).length !== 2) throw new Error(`Desktop Studio anchor changed in ${path}: ${previous.slice(0, 55)}`)
       return text.replace(previous, next)
+    }
+    if (path === 'src/components/ui/search-field.tsx') {
+      code = replaceOnce(code, "  'aria-label'?: string", "  studioCopyLayer?: string\n  'aria-label'?: string")
+      code = replaceOnce(code, "  'aria-label': ariaLabel", "  studioCopyLayer,\n  'aria-label': ariaLabel")
+      return replaceOnce(code, '        aria-label={ariaLabel ?? placeholder}', '        aria-label={ariaLabel ?? placeholder}\n        data-studio-layer={studioCopyLayer}')
     }
     if (path === 'src/themes/presets.ts') {
       // The canvas is offline. Keep the theme's inherited fallback stack.
@@ -74,6 +82,8 @@ await build({
   resolve: {
     dedupe: ['react', 'react-dom', 'react-router', '@tanstack/react-query'],
     alias: {
+      'studio:layout-store': resolve(assets, 'components/pane-shell/tree/store.ts'),
+      'studio:layout-edit-mode': resolve(assets, 'components/pane-shell/edit-mode.tsx'),
       'studio:live-sync': resolve(assets, 'store/live-sync.ts'),
       'studio:theme-request': resolve(assets, 'themes/request.ts'),
       'studio:browser-stubs': resolve(assets, 'lib/browser-bridge-stubs.ts'),

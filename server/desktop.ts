@@ -12,12 +12,14 @@ const types: Record<string, string> = {
 }
 
 // All server-shaped data stays in the in-memory fixture, and the document
-// cannot open a popup, submit a form, load a frame or perform network I/O.
+// cannot open a popup, navigate a form, load a frame or perform network I/O.
+// Allow the DOM submit event so inherited React forms can prevent default and
+// run local handlers. form-action still denies every form navigation.
 const policy = [
   "default-src 'none'", "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'", "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:", "media-src 'self' data: blob:", "font-src 'self' data:",
   "connect-src 'none'", "frame-src 'none'", "object-src 'none'", "base-uri 'none'", "form-action 'none'",
-  "frame-ancestors 'self'", 'sandbox allow-scripts allow-same-origin'
+  "frame-ancestors 'self'", 'sandbox allow-scripts allow-same-origin allow-forms'
 ].join('; ')
 
 export function desktopBundle(directory: string): Plugin {

@@ -1,7 +1,8 @@
+import type { TextLayer } from './protocol.ts'
 import { Eye, EyeOff, Lock, Unlock, RotateCcw, ChevronDown, Image } from 'lucide-react'
 import { useState } from 'react'
 import type { Design, LayerEdit, LayerStyle } from '../design.ts'
-import { layerFor, styleSchema } from '../design.ts'
+import { maxLayerText, layerFor, styleSchema } from '../design.ts'
 import { canvasLayers, editorControl } from '../registry.ts'
 import { SvgIcon } from './icons.tsx'
 
@@ -56,9 +57,9 @@ export function layerName(design: Design, id: string) {
     ?? canvasLayers.find(layer => layer.id === id)?.label ?? design.visuals.find(layer => layer.id === id)?.label ?? id
 }
 
-export function Inspector({ design, ids, route, renderedLabel, local, setLocal, onEdit, onReset, onTokens, onChooseIcon, onPosition }:
+export function Inspector({ design, ids, route, renderedLabel, text, local, setLocal, onEdit, onReset, onTokens, onChooseIcon, onPosition }:
 {
-  design: Design; ids: string[]; route: string; renderedLabel?: string; local: boolean; setLocal: (value: boolean) => void;
+  design: Design; ids: string[]; route: string; renderedLabel?: string; text?: TextLayer; local: boolean; setLocal: (value: boolean) => void;
   onEdit: (update: LayerEdit) => void; onReset: () => void; onTokens: (update: Partial<Design['tokens']>) => void;
   onChooseIcon: () => void; onPosition: (id: string, point: { x: number; y: number }) => void
 }) {
@@ -67,6 +68,7 @@ export function Inspector({ design, ids, route, renderedLabel, local, setLocal, 
   const id = ids[0]
   const nav = editorControl(id)
   const edit = layerFor(design, id, route)
+  const parentCopy = id?.endsWith('.label') ? layerFor(design, id.slice(0, -6), route).label : undefined
   const visual = design.visuals.find(layer => layer.id === id)
   const updateStyle = (key: keyof LayerStyle, value: string | number | undefined) => {
     const result = styleSchema.safeParse({ [key]: value })
@@ -145,7 +147,21 @@ export function Inspector({ design, ids, route, renderedLabel, local, setLocal, 
                 }}/></label>)}
           </div>
         </Section>}
-        {(visual || id.endsWith('.label') || id === 'overlay.heading' || id === 'overlay.toast') && <Section title="Text" open>
+        {text && <Section title="Text" open>
+          <label className="form-label">Visible text<textarea aria-label="Visible text" rows={3} maxLength={maxLayerText}
+            value={edit.label ?? parentCopy ?? text.original} disabled={edit.locked}
+            onChange={event => onEdit({ label: event.target.value, textVisibility: 'show' })}/></label>
+          <div className="selection-tools">
+            <button type="button" disabled={edit.locked} onClick={() => onEdit({ textVisibility: edit.textVisibility === 'hide' ? 'show' : 'hide' })}>
+              {edit.textVisibility === 'hide' ? 'Show text' : 'Hide text'}
+            </button>
+            {text.removable && <button type="button" disabled={edit.locked || edit.textVisibility === 'remove'}
+              onClick={() => onEdit({ textVisibility: 'remove' })}>Remove text element</button>}
+          </div>
+          <p className="muted">{text.exportable && !local ? 'Shared text changes support source patch export.' : 'This text change stays in the preview and design JSON.'}</p>
+          {!text.removable && <p className="muted">This text belongs to the application structure. Hide text preserves its control or heading.</p>}
+        </Section>}
+        {(!text && (visual || id.endsWith('.label') || id === 'overlay.heading' || id === 'overlay.toast')) && <Section title="Text" open>
           <label className="field-row"><span>Text</span><input aria-label="Layer text" maxLength={120} value={edit.label ?? visual?.label ?? ''}
             disabled={edit.locked} onChange={event => onEdit({ label: event.target.value })}/></label>
         </Section>}

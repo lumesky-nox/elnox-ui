@@ -58,8 +58,10 @@ export const styleSchema = z.strictObject({
 })
 export type LayerStyle = z.infer<typeof styleSchema>
 
+export const maxLayerText = 2000
+
 export const layerSchema = z.strictObject({
-  label: plain.optional(), display: z.enum(['both', 'text', 'icon']).optional(),
+  label: z.string().max(maxLayerText).optional(), textVisibility: z.enum(['show', 'hide', 'remove']).optional(), display: z.enum(['both', 'text', 'icon']).optional(),
   icon: iconChoiceSchema.optional(), iconWidth: dimension.optional(), iconHeight: dimension.optional(),
   iconColor: hex.optional(), iconRotation: z.number().min(-360).max(360).optional(),
   iconOpacity: z.number().min(0).max(1).optional(), iconStroke: z.number().min(0.25).max(12).optional(),
@@ -76,7 +78,7 @@ export type VisualLayer = z.infer<typeof visualSchema>
 const ids = new Set(canvasLayers.map(item => item.id as string))
 const layerId = z.string().refine(value => {
   const root = value.replace(/\.(label|icon)$/, '')
-  return Boolean(editorControl(root)) || ids.has(value) || /^visual\.[a-z0-9-]{1,70}$/.test(value) || /^desktop\.[a-z0-9-]{1,70}$/.test(value)
+  return Boolean(editorControl(root)) || ids.has(value) || /^visual\.[a-z0-9-]{1,70}$/.test(value) || /^(desktop|copy)\.[a-z0-9-]{1,70}$/.test(value)
 }, 'Unknown layer')
 
 const v1 = z.strictObject({

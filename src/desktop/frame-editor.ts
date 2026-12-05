@@ -1,8 +1,11 @@
-import { layerFor } from '../design.ts'
+import { layerFor, maxLayerText } from '../design.ts'
 import { canvasLayers, editorControl, navById } from '../registry.ts'
 import { fonts, presentation, shadows } from '../studio/presentation.ts'
 import type { CanvasLayer, FrameState } from '../studio/protocol.ts'
+import { $layoutTree, $activePresetId } from 'studio:layout-store'
+import { $layoutEditMode } from 'studio:layout-edit-mode'
 import { notifySessionsChanged } from 'studio:live-sync'
+import { onTextLayers, textLayers } from './copy-bindings'
 import { setFixtureScene } from './fixture-api'
 import { readFrame, sendFrame, setFrame } from './frame-state'
 import { desktopRoute, routePath, settingsNavDestination, tabDestination } from './routes'
@@ -41,8 +44,8 @@ function scan(route: string): CanvasLayer[] {
     if (label) mark(label, `${id}.label`)
   }
   const nodes = document.querySelectorAll<HTMLElement>('h1,h2,h3,[role="tab"],[role="dialog"],button,[data-tour^="field-"],[data-studio-layer]')
-  const entries: CanvasLayer[] = []
-  const seen = new Set<string>()
+  const entries: CanvasLayer[] = Array.from(textLayers(), ([id, text]) => ({ id, label: text.original, text, kind: 'text' }))
+  const seen = new Set(entries.map(entry => entry.id))
   const counts = new Map<string, number>()
   for (const node of nodes) {
     if (!node.getClientRects().length || getComputedStyle(node).visibility === 'hidden' || node.closest('#studio-editor-tools')) continue
@@ -126,12 +129,27 @@ export function installFrameEditor(setTheme: (theme: FrameState['theme']) => voi
   handle.style.cssText = 'position:absolute;bottom:-4px;right:-4px;width:8px;height:8px;background:#36a879;pointer-events:auto;cursor:nwse-resize;'
   selection.append(handle)
   tools.append(selection)
+  const inline = document.createElement('textarea')
+  inline.setAttribute('aria-label', 'Edit canvas text')
+  inline.maxLength = maxLayerText
+  inline.hidden = true
+  inline.style.cssText = 'position:fixed;z-index:2147483647;min-height:36px;min-width:160px;resize:vertical;background:var(--background);color:var(--foreground);border:2px solid #36a879;padding:4px;'
+  tools.append(inline)
+  let inlineLayer: { id: string; initial: string } | undefined
+  function stopInline(save: boolean) {
+    const draft = inlineLayer
+    inlineLayer = undefined
+    inline.hidden = true
+    if (draft && save && inline.value !== draft.initial) sendFrame({ type: 'text', id: draft.id, value: inline.value })
+  }
+  inline.addEventListener('blur', () => stopInline(true))
   const overlays = document.createElement('div')
   tools.append(overlays)
   let announced = location.hash.slice(1) || '/'
   let sent = ''
   let scheduled = false
   let overlayKey = ''
+  let layoutKey = ''
   let drag: { id: string; x: number; y: number; bounds: DOMRect; resize: boolean; visual?: { x: number; y: number } } | undefined
 
   function paint() {
@@ -142,6 +160,12 @@ export function installFrameEditor(setTheme: (theme: FrameState['theme']) => voi
     if (route !== announced) {
       announced = route
       sendFrame({ type: 'route-changed', route })
+    }
+    const layout = { preset: $activePresetId.get(), editing: $layoutEditMode.get(), revision: fingerprint(JSON.stringify($layoutTree.get())) }
+    const snapshot = JSON.stringify(layout)
+    if (snapshot !== layoutKey) {
+      layoutKey = snapshot
+      sendFrame({ type: 'desktop-layout', ...layout })
     }
     const layers = scan(route)
     const serialized = JSON.stringify([route, layers])
@@ -186,6 +210,7 @@ export function installFrameEditor(setTheme: (theme: FrameState['theme']) => voi
     const route = desktopRoute(state.route)
     if (!route) return
     const previous = readFrame()
+    if (state.mode !== 'edit' || previous?.route !== state.route) stopInline(false)
     setFrame(state)
     if (!previous || previous.route !== state.route) {
       announced = route
@@ -202,6 +227,10 @@ export function installFrameEditor(setTheme: (theme: FrameState['theme']) => voi
     schedule()
   })
 
+  onTextLayers(schedule)
+  $layoutTree.listen(schedule)
+  $activePresetId.listen(schedule)
+  $layoutEditMode.listen(schedule)
   addEventListener('hashchange', schedule)
   addEventListener('resize', schedule)
   addEventListener('scroll', schedule, true)
@@ -210,15 +239,39 @@ export function installFrameEditor(setTheme: (theme: FrameState['theme']) => voi
     history[name] = (data: unknown, unused: string, url?: string | URL | null) => { original(data, unused, url); schedule() }
   }
   document.addEventListener('click', event => {
-    if (readFrame()?.mode !== 'edit') return
+    if (readFrame()?.mode !== 'edit' || event.target === inline) return
     event.preventDefault()
     event.stopImmediatePropagation()
     const id = findLayer(event)?.dataset.studioLayer
     if (id) sendFrame({ type: 'select', id, multi: event.shiftKey || event.ctrlKey || event.metaKey })
   }, true)
+  document.addEventListener('dblclick', event => {
+    const state = readFrame()
+    const element = findLayer(event)
+    const id = element?.dataset.studioLayer
+    const text = id ? textLayers().get(id) : undefined
+    if (state?.mode !== 'edit' || !element || !id || !text) return
+    const edit = layerFor(state.design, id, state.route)
+    if (edit.locked) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    const row = id.endsWith('.label') ? layerFor(state.design, id.slice(0, -6), state.route) : {}
+    const box = element.getBoundingClientRect()
+    const font = getComputedStyle(element)
+    const width = Math.min(Math.max(160, box.width), innerWidth - 12)
+    Object.assign(inline.style, { left: Math.max(0, Math.min(box.left, innerWidth - width - 4)) + 'px',
+      top: Math.max(0, Math.min(box.top, innerHeight - 58)) + 'px', width: width + 'px',
+      fontFamily: font.fontFamily, fontSize: font.fontSize, fontWeight: font.fontWeight })
+    inline.value = edit.label ?? row.label ?? text.original
+    inlineLayer = { id, initial: inline.value }
+    inline.hidden = false
+    inline.focus()
+    inline.select()
+  }, true)
   document.addEventListener('pointerdown', event => {
     const state = readFrame()
-    if (!state || state.mode !== 'edit' || event.button !== 0) return
+    if (!state || state.mode !== 'edit' || event.button !== 0 || event.target === inline) return
+    if (event.target instanceof HTMLElement && event.target.closest('input,textarea,select,[contenteditable="true"]')) event.preventDefault()
     const resize = event.target === handle
     const element = resize ? document.querySelector(`[data-studio-layer="${CSS.escape(state.selected[0])}"]`) : findLayer(event)
     const id = element?.getAttribute('data-studio-layer')?.replace(/\.(icon|label)$/, match => resize ? match : '')
@@ -255,13 +308,26 @@ export function installFrameEditor(setTheme: (theme: FrameState['theme']) => voi
   })
   addEventListener('keydown', event => {
     const state = readFrame()
-    if (!state) return
+    if (state?.mode !== 'edit') return
     const key = event.key.toLowerCase()
-    const writing = event.target instanceof HTMLElement && (event.target.isContentEditable || ['INPUT','TEXTAREA','SELECT'].includes(event.target.tagName))
     const mod = event.metaKey || event.ctrlKey
+    if (event.target === inline) {
+      event.stopImmediatePropagation()
+      if (key === 'escape' || (mod && key === 'enter')) {
+        event.preventDefault()
+        stopInline(key !== 'escape')
+      }
+      return
+    }
+    const writing = event.target instanceof HTMLElement && (event.target.isContentEditable || ['INPUT','TEXTAREA','SELECT'].includes(event.target.tagName))
+    if (!writing && (key === 'delete' || key === 'backspace') && state.selected.some(id => textLayers().has(id))) {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      sendFrame({ type: 'delete-text' })
+      return
+    }
     const command = mod && key === 's' ? 'save' :
-      mod && key === 'z' && !writing ? event.shiftKey ? 'redo' : 'undo' :
-      key === 'escape' && state.mode === 'preview' && !document.querySelector('[role="dialog"],[role="menu"]') ? 'edit' : undefined
+      mod && key === 'z' && !writing ? event.shiftKey ? 'redo' : 'undo' : undefined
     if (!command) return
     event.preventDefault()
     event.stopImmediatePropagation()

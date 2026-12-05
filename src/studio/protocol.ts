@@ -5,12 +5,16 @@ export type FrameState = {
   design: Design; route: string; mode: Mode; selected: string[]; scene: Scene;
   theme: 'light' | 'dark'; platform: 'windows' | 'macos' | 'linux'; snapping: boolean
 }
-export type CanvasLayer = { id: string; label: string; destination?: string; kind: 'section' | 'control' }
+export type TextLayer = { original: string; removable: boolean; exportable: boolean }
+export type CanvasLayer = { id: string; label: string; destination?: string; kind: 'section' | 'control' | 'text'; text?: TextLayer }
 
 export type FrameEvent =
   | { type: 'ready' }
   | { type: 'route-changed'; route: string }
+  | { type: 'desktop-layout'; preset: string; editing: boolean; revision: string }
   | { type: 'layers'; route: string; layers: CanvasLayer[] }
+  | { type: 'text'; id: string; value: string }
+  | { type: 'delete-text' }
   | { type: 'select'; id: string; multi?: boolean }
   | { type: 'route'; route: string }
   | { type: 'reorder'; source: string; target: string; after: boolean }

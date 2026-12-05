@@ -15,7 +15,7 @@ button:disabled { opacity: .4; cursor: default; }
 button:hover:not(:disabled) { background: var(--hover); }
 a { color: #9db4ff; }
 :focus-visible { outline: 2px solid #88a4ff; outline-offset: 2px; }
-input:not([type=checkbox],[type=color],[type=file]), select { background: var(--surface); color: var(--text); border: 1px solid var(--line); min-width: 0; border-radius: 5px; }
+input:not([type=checkbox],[type=color],[type=file]), select { background: var(--panel); color: var(--text); border: 1px solid var(--line); min-width: 0; border-radius: 5px; }
 input:not([type=checkbox],[type=color],[type=file]) { height: 29px; padding: 0 7px; }
 select { padding: 4px 7px; min-height: 28px; }
 input[type=number] { font-variant-numeric: tabular-nums; }
@@ -143,3 +143,8 @@ input[type=checkbox] { accent-color: var(--accent); }
 .history-list button { padding: 8px; text-align: left; border: 1px solid var(--line); border-radius: 5px; }
 .history-list span,.history-list strong { display: block; }.history-list span { color: var(--muted); font-size: 11px; }
 @media (max-width: 1050px) { .canvas-title > span, .wordmark b { display:none; }.toolbar-actions {gap: 1px;} .studio-toolbar {gap: 7px;} }
+
+.preview-admission { max-width: 420px; padding: 18px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; }
+.preview-admission h2 { margin: 0; font-size: 16px; }
+.preview-admission p { color: var(--muted); margin: 8px 0 14px; }
+.inspector textarea { width: 100%; resize: vertical; padding: 6px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; font: inherit; }

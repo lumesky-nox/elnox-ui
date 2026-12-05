@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import ts from 'typescript'
+import { copyBindings, exportCopy } from './copy-bindings.mjs'
 import { parseDesign } from '../src/design.ts'
 import { baseline, navSource, navigation, navIds } from '../src/registry.ts'
 
@@ -37,9 +38,26 @@ function assetUrl(edit, used) {
 
 export function planDesign(design) {
   const edits = {}
+  const copies = {}
+  const copyIds = new Map(copyBindings.flatMap(binding => [
+    [binding.id, binding], ...(binding.variant ? [[binding.variant.id, binding]] : [])
+  ]))
   const previewOnly = []
   const used = new Map()
   for (const [key, item] of Object.entries(design.layers)) {
+    if (copyIds.has(key)) {
+      const binding = copyIds.get(key)
+      if (item.label !== undefined || item.textVisibility === 'hide' || (item.textVisibility === 'remove' && binding.removable)) {
+        copies[key] = { label: item.label, textVisibility: item.textVisibility }
+      }
+      for (const property of Object.keys(item)) {
+        if (!['label', 'textVisibility'].includes(property) || (property === 'textVisibility' && item.textVisibility === 'remove' && !binding.removable)) {
+          previewOnly.push(`${key}.${property}`)
+        }
+      }
+      continue
+    }
+    if (navIds.includes(key.replace(/\.label$/, '')) && key.endsWith('.label')) continue
     if (!navIds.includes(key)) { previewOnly.push(key); continue }
     const style = Object.fromEntries(Object.entries(item.style ?? {}).filter(([property]) => styleKeys.has(property)))
     for (const property of Object.keys(item.style ?? {})) {
@@ -60,6 +78,16 @@ export function planDesign(design) {
   for (const key of navIds) {
     const id = key.slice(4)
     const item = edits[id] ?? { style: {}, iconStyle: {} }
+    const label = design.layers[`${key}.label`]
+    if (label) {
+      if (label.label !== undefined) item.label = label.label
+      if (label.textVisibility === 'hide') item.hideLabel = true
+      for (const property of Object.keys(label)) {
+        if (!['label', 'textVisibility'].includes(property) || (property === 'textVisibility' && label.textVisibility === 'remove')) {
+          previewOnly.push(`${key}.label.${property}`)
+        }
+      }
+    }
     if (design.tokens.iconSize !== undefined) {
       item.iconStyle.width ??= design.tokens.iconSize
       item.iconStyle.height ??= design.tokens.iconSize
@@ -75,7 +103,7 @@ export function planDesign(design) {
     if (Object.keys(design.pageLayers[page]).length) previewOnly.push(`page override ${page}`)
   }
   previewOnly.push(...design.visuals.map(item => item.id))
-  return { edits, order: design.order.map(id => id.slice(4)), previewOnly, licenses: Object.fromEntries(used) }
+  return { edits, copies, order: design.order.map(id => id.slice(4)), previewOnly, licenses: Object.fromEntries(used) }
 }
 
 function helper(plan) {
@@ -84,7 +112,7 @@ function helper(plan) {
 // Icon attribution: ${info.replaceAll('\n', '\n// ')}
 import type { CSSProperties, ReactNode } from 'react'
 
-type StudioEdit = { label?: string; display?: 'both' | 'text' | 'icon'; image?: string; style?: CSSProperties; iconStyle?: CSSProperties }
+type StudioEdit = { label?: string; hideLabel?: boolean; display?: 'both' | 'text' | 'icon'; image?: string; style?: CSSProperties; iconStyle?: CSSProperties }
 const edits: Record<string, StudioEdit> = ${JSON.stringify(plan.edits, null, 2)}
 const order = ${JSON.stringify(plan.order)}
 const names: Record<string, string> = ${JSON.stringify(ariaNames)}
@@ -118,11 +146,11 @@ function patchSidebar(original) {
   replaceOnce("const isNewSession = item.id === 'new-session'\n\n                const button",
     "const isNewSession = item.id === 'new-session'\n                const studioEdit = studioNavEdit(item.id)\n\n                const button")
   replaceOnce('aria-disabled={!isInteractive}\n                    className={cn(',
-    "aria-disabled={!isInteractive}\n                    aria-label={studioEdit.display === 'icon' || studioEdit.label !== undefined ? s.nav[item.id] ?? item.label : undefined}\n                    style={studioEdit.style}\n                    className={cn(")
+    "aria-disabled={!isInteractive}\n                    aria-label={studioEdit.display === 'icon' || studioEdit.hideLabel || studioEdit.label !== undefined ? s.nav[item.id] ?? item.label : undefined}\n                    style={studioEdit.style}\n                    className={cn(")
   replaceOnce('<item.icon className="size-4 shrink-0 text-[color-mix(in_srgb,currentColor_72%,transparent)]" />',
     '<StudioNavigationIcon id={item.id} original={<item.icon className="size-4 shrink-0 text-[color-mix(in_srgb,currentColor_72%,transparent)]" />} />')
   replaceOnce('<span className="min-w-0 truncate" data-tip-arrow-only="" data-tour={`sidebar-nav-${item.id}`}>\n                      {s.nav[item.id] ?? item.label}\n                    </span>',
-    '{studioEdit.display !== \'icon\' && (\n                      <span className="min-w-0 truncate" data-tip-arrow-only="" data-tour={`sidebar-nav-${item.id}`}>\n                        {studioEdit.label ?? s.nav[item.id] ?? item.label}\n                      </span>\n                    )}')
+    '{studioEdit.display !== \'icon\' && (\n                      <span className="min-w-0 truncate" data-tip-arrow-only="" data-tour={`sidebar-nav-${item.id}`} style={{ opacity: studioEdit.hideLabel ? 0 : undefined, whiteSpace: studioEdit.label?.includes("\\n") ? "pre-wrap" : undefined }}>\n                        {studioEdit.label ?? s.nav[item.id] ?? item.label}\n                      </span>\n                    )}')
   return code
 }
 
@@ -139,9 +167,11 @@ export function exportPatch(input, source, output) {
   const rel = relative(root, outParent)
   if (rel === '' || !rel.startsWith('..') && !isAbsolute(rel)) fail('Choose a patch destination outside the Desktop source tree.')
   if (git(root, 'rev-parse', 'HEAD').trim() !== baseline) fail(`Use a disposable source worktree at ${baseline}.`)
-  if (git(root, 'status', '--porcelain', '--', navSource, helperFile)) fail('Desktop source contains edits in the export targets.')
-  const original = git(root, 'show', `${baseline}:${navSource}`)
   const plan = planDesign(design)
+  const selectedCopies = copyBindings.filter(binding => plan.copies[binding.id] || plan.copies[binding.variant?.id])
+  const files = [...new Set(selectedCopies.map(binding => binding.file))]
+  if (git(root, 'status', '--porcelain', '--', navSource, helperFile, ...files)) fail('Desktop source contains edits in the export targets.')
+  const original = git(root, 'show', `${baseline}:${navSource}`)
   const rendered = patchSidebar(original)
   const newHelper = helper(plan)
   checkSyntax(rendered, navSource)
@@ -152,6 +182,14 @@ export function exportPatch(input, source, output) {
     writeFileSync(join(scratch, 'a', navSource), original)
     writeFileSync(join(scratch, 'b', navSource), rendered)
     writeFileSync(join(scratch, 'b', helperFile), newHelper)
+    for (const file of files) {
+      const previous = git(root, 'show', `${baseline}:${file}`)
+      const next = exportCopy(previous, selectedCopies.filter(binding => binding.file === file), plan.copies)
+      checkSyntax(next, file)
+      for (const prefix of ['a', 'b']) mkdirSync(join(scratch, prefix, dirname(file)), { recursive: true })
+      writeFileSync(join(scratch, 'a', file), previous)
+      writeFileSync(join(scratch, 'b', file), next)
+    }
     const diff = spawnSync('git', ['diff', '--no-index', '--no-prefix', '--', 'a', 'b'],
       { cwd: scratch, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
     if (diff.status !== 1 || !diff.stdout) fail('Git could not build the reviewable patch.')

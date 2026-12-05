@@ -45,7 +45,7 @@ npm run export:patch -- --design ./elnox-design.json --source ../elnox-preview -
 git -C ../elnox-preview apply --check ../elnox-ui/navigation.patch
 ```
 
-The exporter covers shared sidebar ordering, labels, icon substitutions, dimensions and supported styles. It reports preview-only changes, validates the exact source pin and writes a patch outside the Desktop checkout. Page overrides, arbitrary component moves, visual annotations and Settings edits remain in the portable JSON. Native Electron behavior needs separate verification after applying a reviewed patch.
+The exporter covers shared sidebar ordering, labels, icon substitutions, dimensions, supported styles and reviewed static text anchors. It reports preview-only changes, validates the exact source pin and writes a patch outside the Desktop checkout. Page overrides, arbitrary component moves, visual annotations and Settings edits remain in the portable JSON. Native Electron behavior needs separate verification after applying a reviewed patch.
 
 ## Verify
 
@@ -58,3 +58,11 @@ npm run test:browser
 ```
 
 The test runner starts a separate loopback server and scratch design store. The inherited-renderer suite needs the prepared bundle. [Browser captures and coverage](docs/DESKTOP_FIDELITY.md) · [Handoff](docs/NEXT_SESSION.md) · [Source provenance](docs/PROVENANCE.md)
+
+## Edit inherited text
+
+In **Edit**, select bound copy and use **Properties → Text**, or double-click it on the canvas and press **Ctrl+Enter** to commit. The Text panel accepts empty and multiline values. **Hide text** keeps the component and its layout box. **Remove text element** is available for approved standalone copy and lets its section reflow. Delete and Backspace remove optional text and hide required labels. Use Undo or Reset to restore the original. For live input, shortcuts and layout controls, switch to **Preview**.
+
+The current source bindings cover sidebar and Settings navigation labels, the Skills and Plugins discovery headings, catalog helper text, the Connectors action label, Session Import heading, helper and search placeholder, and titles for Profiles, Scheduled jobs and the layout palette. Dynamic records and transcript data remain fixture content. Shared copy edits at reviewed source anchors can be exported. Page overrides, unbound text and Settings label changes stay in the design. The Text panel identifies export availability.
+
+The preview backend switch keeps **Fixture Preview** and **Live Desktop Preview** distinct. [Native admission and layout persistence](docs/LIVE_PREVIEW.md)

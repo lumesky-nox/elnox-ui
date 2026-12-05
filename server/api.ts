@@ -28,14 +28,17 @@ async function readJson(req: IncomingMessage) {
   return JSON.parse(Buffer.concat(chunks).toString('utf8'))
 }
 
-export function requestAllowed(req: IncomingMessage) {
+export function requestAllowed(req: IncomingMessage, previewOrigin?: string) {
   const host = req.headers.host ?? ''
   const origin = req.headers.origin
-  if (!/^(127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?$/.test(host)) return false
   if (req.headers['sec-fetch-site'] === 'cross-site') return false
-  return req.method === 'GET'
-    ? !origin || origin === `http://${host}`
-    : origin === `http://${host}`
+
+  const local = /^(127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?$/.test(host)
+  const preview = previewOrigin ? URL.parse(previewOrigin) : null
+  const admitted = local ? `http://${host}` :
+    preview?.protocol === 'https:' && preview.origin === previewOrigin && preview.host === host ? preview.origin : undefined
+  if (!admitted) return false
+  return req.method === 'GET' && !origin || origin === admitted
 }
 
 export function studioApi(root: string): Plugin {
@@ -43,8 +46,9 @@ export function studioApi(root: string): Plugin {
   return {
     name: 'elnox-studio-local-api',
     configureServer(server) {
+      const previewOrigin = process.env.ELNOX_STUDIO_PREVIEW_ORIGIN
       server.middlewares.use('/api', (req, res) => {
-        if (!requestAllowed(req)) return json(res, 403, { error: 'Use the local Studio address.' })
+        if (!requestAllowed(req, previewOrigin)) return json(res, 403, { error: 'Use the approved Studio address.' })
         const url = new URL(req.url ?? '/', 'http://localhost')
         const path = url.pathname
         const entry = /^\/designs\/(baseline|[a-f\d-]{36})$/.exec(path)

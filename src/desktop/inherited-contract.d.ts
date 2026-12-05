@@ -9,3 +9,12 @@ declare module 'studio:theme-request' {
 declare module 'studio:live-sync' {
   export function notifySessionsChanged(): void
 }
+
+declare module 'studio:layout-store' {
+  export const $layoutTree: { get(): unknown; listen(callback: () => void): () => void }
+  export const $activePresetId: { get(): string; listen(callback: () => void): () => void }
+}
+
+declare module 'studio:layout-edit-mode' {
+  export const $layoutEditMode: { get(): boolean; listen(callback: () => void): () => void }
+}
